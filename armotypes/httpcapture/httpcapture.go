@@ -94,7 +94,24 @@ const (
 	// AttrCaptureSource names the sensor tap that produced the fragment (see
 	// CaptureSource). Optional: older sensors omit it.
 	AttrCaptureSource = "http.capture.source"
+
+	// Gateway-coverage keys, set only on a transaction the sandbox gateway proxied (see CoveredBy).
+	AttrCoveredBy        = "http.capture.covered_by"
+	AttrOrigDstAddress   = "http.capture.orig_dst_address"
+	AttrOrigDstPort      = "http.capture.orig_dst_port"
+	AttrConnLocalAddress = "http.capture.conn_local_address"
+	AttrConnLocalPort    = "http.capture.conn_local_port"
 )
+
+// CoveredBy names the in-line component that also saw a captured transaction, so the
+// backend counts it once.
+type CoveredBy string
+
+// CoveredByGateway marks a transaction the node's sandbox gateway proxied.
+const CoveredByGateway CoveredBy = "gateway"
+
+// Valid reports whether c is a known coverage value.
+func (c CoveredBy) Valid() bool { return c == CoveredByGateway }
 
 // CaptureSource identifies which capture tap produced a fragment (a TLS uprobe
 // family or the plain-socket tap). It lets the backend attribute capture-quality
@@ -189,6 +206,15 @@ type Fragment struct {
 	ServerAddress    string                 `json:"serverAddress,omitempty"`    // OTEL: server.address (every fragment)
 	ServerPort       uint16                 `json:"serverPort,omitempty"`       // OTEL: server.port (every fragment)
 	SensorInstanceID string                 `json:"sensorInstanceId,omitempty"` // OTEL: sensor_instance_id (first fragment)
+
+	// Gateway coverage, on the first fragment and only when the gateway proxied the
+	// transaction. ServerAddress/ServerPort then hold OrigDst, not the gateway's address.
+	// The ConnLocal pair is the pod socket's own address and port, the gateway's join key.
+	CoveredBy        CoveredBy `json:"coveredBy,omitempty"`        // OTEL: http.capture.covered_by
+	OrigDstAddress   string    `json:"origDstAddress,omitempty"`   // OTEL: http.capture.orig_dst_address
+	OrigDstPort      uint16    `json:"origDstPort,omitempty"`      // OTEL: http.capture.orig_dst_port
+	ConnLocalAddress string    `json:"connLocalAddress,omitempty"` // OTEL: http.capture.conn_local_address
+	ConnLocalPort    uint16    `json:"connLocalPort,omitempty"`    // OTEL: http.capture.conn_local_port
 
 	// Fidelity marks a capture gap on this fragment (§5.1); empty ⇒ complete. On a
 	// per-transaction size-cap truncation the terminal fragment carries
