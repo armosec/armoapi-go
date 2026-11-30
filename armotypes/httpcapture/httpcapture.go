@@ -103,14 +103,17 @@ const (
 	AttrConnLocalPort    = "http.capture.conn_local_port"
 )
 
-// CoveredBy names the in-line component that also saw a captured transaction, so the
-// backend counts it once.
+// CoveredBy names the in-line component a captured transaction went through. It is a
+// join hint, not proof the component recorded the transaction: a covered fragment with no
+// matching record from that component must still be kept.
 type CoveredBy string
 
-// CoveredByGateway marks a transaction the node's sandbox gateway proxied.
+// CoveredByGateway marks a connection the node redirected through the sandbox gateway,
+// decrypted or passed through.
 const CoveredByGateway CoveredBy = "gateway"
 
-// Valid reports whether c is a known coverage value.
+// Valid reports whether c is a value this version knows. Readers must not drop a fragment
+// whose value is unknown (a newer sensor); treat it as uncovered.
 func (c CoveredBy) Valid() bool { return c == CoveredByGateway }
 
 // CaptureSource identifies which capture tap produced a fragment (a TLS uprobe
@@ -207,9 +210,10 @@ type Fragment struct {
 	ServerPort       uint16                 `json:"serverPort,omitempty"`       // OTEL: server.port (every fragment)
 	SensorInstanceID string                 `json:"sensorInstanceId,omitempty"` // OTEL: sensor_instance_id (first fragment)
 
-	// Gateway coverage, on the first fragment and only when the gateway proxied the
-	// transaction. ServerAddress/ServerPort then hold OrigDst, not the gateway's address.
-	// The ConnLocal pair is the pod socket's own address and port, the gateway's join key.
+	// Gateway coverage, on the first fragment and only when the connection went through
+	// the gateway (a join hint; see CoveredBy). ServerAddress/ServerPort then hold OrigDst,
+	// not the gateway's address. The ConnLocal pair is the pod socket's own address and
+	// port, the gateway's join key.
 	CoveredBy        CoveredBy `json:"coveredBy,omitempty"`        // OTEL: http.capture.covered_by
 	OrigDstAddress   string    `json:"origDstAddress,omitempty"`   // OTEL: http.capture.orig_dst_address
 	OrigDstPort      uint16    `json:"origDstPort,omitempty"`      // OTEL: http.capture.orig_dst_port
