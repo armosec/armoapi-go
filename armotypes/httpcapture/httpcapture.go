@@ -210,10 +210,11 @@ type Fragment struct {
 	ServerPort       uint16                 `json:"serverPort,omitempty"`       // OTEL: server.port (every fragment)
 	SensorInstanceID string                 `json:"sensorInstanceId,omitempty"` // OTEL: sensor_instance_id (first fragment)
 
-	// Gateway coverage, on the first fragment and only when the connection went through
-	// the gateway (a join hint; see CoveredBy). ServerAddress/ServerPort then hold OrigDst,
-	// not the gateway's address. The ConnLocal pair is the pod socket's own address and
-	// port, the gateway's join key.
+	// Gateway coverage, only when the connection went through the gateway (a join hint;
+	// see CoveredBy). Carried once per transaction: on the first fragment, or, when the
+	// sensor learned it later, on the first fragment stamped after that; that fragment's
+	// ServerAddress/ServerPort hold OrigDst. The ConnLocal pair is the pod socket's own
+	// address and port, the gateway's join key.
 	CoveredBy        CoveredBy `json:"coveredBy,omitempty"`        // OTEL: http.capture.covered_by
 	OrigDstAddress   string    `json:"origDstAddress,omitempty"`   // OTEL: http.capture.orig_dst_address
 	OrigDstPort      uint16    `json:"origDstPort,omitempty"`      // OTEL: http.capture.orig_dst_port

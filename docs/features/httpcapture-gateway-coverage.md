@@ -22,8 +22,11 @@ fragment that has no matching gateway record.
 
 ## Fields
 
-Set on the first fragment (request headers, sequence 0), and only when the connection went
-through the gateway. All are optional: an uncovered fragment omits them.
+Set once per transaction, and only when the connection went through the gateway: on the
+first fragment (request headers, sequence 0), or, when the sensor learned the coverage only
+after sending it, on the first fragment stamped afterwards (normally the response headers).
+Readers should take the fields from whichever fragment of the transaction carries them. All
+are optional: an uncovered fragment omits them.
 
 | Field | Attribute key | Value |
 |---|---|---|
@@ -31,7 +34,7 @@ through the gateway. All are optional: an uncovered fragment omits them.
 | `OrigDstAddress`, `OrigDstPort` | `http.capture.orig_dst_address`, `http.capture.orig_dst_port` | where the pod was connecting to |
 | `ConnLocalAddress`, `ConnLocalPort` | `http.capture.conn_local_address`, `http.capture.conn_local_port` | the pod socket's own address and port |
 
-On a covered fragment `ServerAddress`/`ServerPort` hold the original destination, not the
+On the fragment carrying them, `ServerAddress`/`ServerPort` hold the original destination, not the
 gateway's address. Addresses are in Go `netip` canonical form (IPv4 never IPv6-mapped).
 
 `CoveredBy.Valid()` reports whether a value is one this version knows. Readers treat an
