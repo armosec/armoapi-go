@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/armosec/armoapi-go/armotypes"
+	"go.mongodb.org/mongo-driver/bson"
 )
 
 // The wire string values are part of the contract — both sensor and backend match
@@ -337,5 +338,26 @@ func TestFragmentCoverageFieldsOptional(t *testing.T) {
 	}
 	if older.TransactionID != "t2" || older.ServerAddress != "203.0.113.7" || older.ServerPort != 443 {
 		t.Errorf("older reader lost fields: %+v", older)
+	}
+}
+
+// The coverage fields keep their camel-case names on a BSON path too, and are omitted when empty.
+func TestFragmentCoverageBSONNames(t *testing.T) {
+	b, err := bson.Marshal(Fragment{CoveredBy: CoveredByGateway, OrigDstAddress: "203.0.113.7", OrigDstPort: 443, ConnLocalAddress: "10.0.0.5", ConnLocalPort: 41234})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := bson.Raw(b)
+	for _, k := range []string{"coveredBy", "origDstAddress", "origDstPort", "connLocalAddress", "connLocalPort"} {
+		if _, err := raw.LookupErr(k); err != nil {
+			t.Errorf("bson document has no %q: %v", k, err)
+		}
+	}
+	b, err = bson.Marshal(Fragment{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bson.Raw(b).LookupErr("coveredBy"); err == nil {
+		t.Error("an uncovered fragment must omit coveredBy in bson")
 	}
 }

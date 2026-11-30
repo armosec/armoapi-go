@@ -215,11 +215,11 @@ type Fragment struct {
 	// sensor learned it later, on the first fragment stamped after that; that fragment's
 	// ServerAddress/ServerPort hold OrigDst. The ConnLocal pair is the pod socket's own
 	// address and port, the gateway's join key.
-	CoveredBy        CoveredBy `json:"coveredBy,omitempty"`        // OTEL: http.capture.covered_by
-	OrigDstAddress   string    `json:"origDstAddress,omitempty"`   // OTEL: http.capture.orig_dst_address
-	OrigDstPort      uint16    `json:"origDstPort,omitempty"`      // OTEL: http.capture.orig_dst_port
-	ConnLocalAddress string    `json:"connLocalAddress,omitempty"` // OTEL: http.capture.conn_local_address
-	ConnLocalPort    uint16    `json:"connLocalPort,omitempty"`    // OTEL: http.capture.conn_local_port
+	CoveredBy        CoveredBy `json:"coveredBy,omitempty" bson:"coveredBy,omitempty"`               // OTEL: http.capture.covered_by
+	OrigDstAddress   string    `json:"origDstAddress,omitempty" bson:"origDstAddress,omitempty"`     // OTEL: http.capture.orig_dst_address
+	OrigDstPort      uint16    `json:"origDstPort,omitempty" bson:"origDstPort,omitempty"`           // OTEL: http.capture.orig_dst_port
+	ConnLocalAddress string    `json:"connLocalAddress,omitempty" bson:"connLocalAddress,omitempty"` // OTEL: http.capture.conn_local_address
+	ConnLocalPort    uint16    `json:"connLocalPort,omitempty" bson:"connLocalPort,omitempty"`       // OTEL: http.capture.conn_local_port
 
 	// Fidelity marks a capture gap on this fragment (§5.1); empty ⇒ complete. On a
 	// per-transaction size-cap truncation the terminal fragment carries
