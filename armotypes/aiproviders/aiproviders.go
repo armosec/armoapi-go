@@ -1,11 +1,12 @@
-// Package aiproviders is the SINGLE SOURCE OF TRUTH for the AI/LLM-provider
-// vocabulary and the host→provider matcher, shared across services that need to
-// recognize AI/LLM egress: event-ingester-service (the platform "AI client"
-// badge + the AI-Sandbox aggregator/reassembler) and config-service (the
-// HTTP-capture write-time host-verification warning, SUB-8712). It lives in
-// armoapi-go — alongside armotypes/httpcapture, the CaptureConfig/CaptureRule
-// contract these services already share — so no service owns the catalog and no
-// consumer hand-mirrors it.
+// Package aiproviders is the AI/LLM-provider vocabulary and the host→provider
+// matcher, shared by everything that recognizes AI/LLM egress: event-ingester-service
+// (the platform "AI client" badge + the AI-Sandbox aggregator/reassembler),
+// config-service (the HTTP-capture write-time host-verification warning, SUB-8712)
+// and the private-node-agent gateway processor. It lives in armoapi-go so no
+// service owns the catalog.
+//
+// armosec/backend still has a copy under internal/armosec-infra/apitypes/aiproviders
+// until its services import this package (SUB-9951); change both until then.
 //
 // Two classifiers historically diverged on both the provider set and the
 // matching rules:

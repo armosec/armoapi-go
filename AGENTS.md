@@ -47,8 +47,10 @@ event-ingester-service, cadashboardbe, config-service, kubevuln, kubescape, node
   backend services use belongs in `armosec/backend` (`internal/armosec-infra/apitypes`), not
   here. `notifications`, `broadcastevents` and `package_versions` moved there in SUB-9864
   and were removed from this repo in SUB-9866. `armotypes/aiproviders` was removed too and
-  came back in SUB-9951, when the private-node-agent gateway processor started using it;
-  the backend still has its own copy under `apitypes/aiproviders`.
+  came back in SUB-9951, when the private-node-agent gateway processor started using it.
+  It is meant to be the only copy: until the backend's services import it, the backend
+  still has its own under `internal/armosec-infra/apitypes/aiproviders`, and a change to
+  one must be made to both.
 
 - All types use `json` struct tags for REST/Elasticsearch and `bson` tags for MongoDB serialization. Both must be maintained together.
 - Interfaces in `containerscan/` decouple consuming services from concrete implementations (v1). Do not add methods to interfaces without checking all consumers.
