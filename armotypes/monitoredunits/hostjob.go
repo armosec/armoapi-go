@@ -99,9 +99,9 @@ const (
 type HostJobAttributes struct {
 	// KernelRelease is uname -r.
 	KernelRelease string `json:"kernelRelease,omitempty"`
-	// OsID and OsVersion are ID and VERSION_ID of /etc/os-release.
-	OsID      string `json:"osId,omitempty"`
-	OsVersion string `json:"osVersion,omitempty"`
+	// OSID and OSVersion are ID and VERSION_ID of /etc/os-release.
+	OSID      string `json:"osId,omitempty"`
+	OSVersion string `json:"osVersion,omitempty"`
 	Arch      Arch   `json:"arch,omitempty"`
 	// ImageOS and ImageVersion are the ImageOS and ImageVersion variables of the
 	// job environment, set by GitHub's runner images.
