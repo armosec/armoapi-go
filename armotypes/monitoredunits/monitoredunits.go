@@ -69,6 +69,8 @@ const (
 // monitoring of a unit starts or stops, and as a periodic list.
 type Message struct {
 	SchemaVersion int `json:"schemaVersion"`
+	// Sender says who sent the message. Empty means the agent. See Sender.
+	Sender Sender `json:"sender,omitempty"`
 	// AgentVersion is the version of the sensor.
 	AgentVersion string `json:"agentVersion"`
 	// AgentStartedAt is when this sensor process started. It identifies the
@@ -98,6 +100,12 @@ type Message struct {
 	// means that the sensor is alive and monitors nothing, and is sent as [].
 	// Use IsPeriodicList and SetMonitoredUnitIDs.
 	MonitoredUnitIDs []string `json:"monitoredUnitIds,omitzero"`
+	// Sequence is a counter per sensor run, from 1. A missing number is a lost
+	// message. Reserved for gap detection; zero means not sent.
+	Sequence int64 `json:"sequence,omitempty"`
+	// EventsDropped counts the events that the sensor's buffers dropped since the
+	// previous periodic list. Reserved for gap detection; zero means not sent.
+	EventsDropped int64 `json:"eventsDropped,omitempty"`
 }
 
 // MarshalJSON encodes a nil Entries as [] and not as null, because the field
@@ -140,6 +148,17 @@ type Entry struct {
 	// CI is the CI identity that the sensor reports about itself. Nil when the
 	// sensor does not know it. See armotypes.CIIdentity.
 	CI *armotypes.CIIdentity `json:"ci,omitempty"`
+	// LaunchedAt is when the action started its work. Set on a launch entry.
+	LaunchedAt *time.Time `json:"launchedAt,omitempty"`
+	// ReportedAt is when the action made its end-of-job report. Set on a report
+	// entry.
+	ReportedAt *time.Time `json:"reportedAt,omitempty"`
+	// Action identifies the action. Set on launch and report entries.
+	Action *ActionInfo `json:"action,omitempty"`
+	// Sensor is the action's view of the sensor. Set on a report entry.
+	Sensor *SensorReport `json:"sensor,omitempty"`
+	// Error is a short code. Set on a stop entry with ReasonSensorError.
+	Error string `json:"error,omitempty"`
 }
 
 // Unit identifies a monitored unit.

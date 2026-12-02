@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "sender": "agent",
+  "agentVersion": "v0.0.600",
+  "agentStartedAt": "2026-12-01T09:59:59Z",
+  "node": "runner-vm-01",
+  "sentAt": "2026-12-01T10:00:15Z",
+  "intervalSeconds": 30,
+  "sequence": 1,
+  "entries": [
+    {
+      "type": "start",
+      "reason": "unit-started",
+      "unit": {
+        "kind": "host-job",
+        "id": "github:123456:9912:1:GitHub Actions 1000000001:3f9a0c1d2b4e5f60",
+        "startedAt": "2026-12-01T09:59:58Z",
+        "attributes": {
+          "kernelRelease": "6.8.0-1017-azure",
+          "osId": "ubuntu",
+          "osVersion": "22.04",
+          "arch": "x64",
+          "imageOs": "ubuntu22",
+          "imageVersion": "20261124.1",
+          "deliveryMode": "image",
+          "sensorRef": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+          "signals": { "exec": "ok", "open": "ok", "connect": "ok", "dns": "degraded" },
+          "signalsCheckedAt": "2026-12-01T10:00:14Z"
+        }
+      },
+      "monitoredFrom": "2026-12-01T10:00:14Z",
+      "ci": {
+        "provider": "github",
+        "github": { "repositoryId": 123456, "runId": 9912, "attempt": 1, "runnerName": "GitHub Actions 1000000001" }
+      }
+    }
+  ]
+}

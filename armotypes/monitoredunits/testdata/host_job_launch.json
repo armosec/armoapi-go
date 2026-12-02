@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "sender": "action",
+  "agentVersion": "v1.0.0",
+  "agentStartedAt": "2026-12-01T10:00:00Z",
+  "node": "runner-vm-01",
+  "sentAt": "2026-12-01T10:00:01Z",
+  "intervalSeconds": 0,
+  "entries": [
+    {
+      "type": "launch",
+      "reason": "starting",
+      "unit": { "kind": "host-job", "id": "github:123456:9912:1:GitHub Actions 1000000001:3f9a0c1d2b4e5f60" },
+      "launchedAt": "2026-12-01T10:00:00Z",
+      "action": { "version": "v1.0.0", "ref": "0123456789abcdef0123456789abcdef01234567" },
+      "ci": {
+        "provider": "github",
+        "github": {
+          "repositoryId": 123456,
+          "runId": 9912,
+          "attempt": 1,
+          "runnerName": "GitHub Actions 1000000001",
+          "checkRunId": 55501,
+          "job": "build",
+          "repository": "example-org/example-repo",
+          "workflowRef": "example-org/example-repo/.github/workflows/ci.yml@refs/heads/main",
+          "eventName": "push",
+          "ref": "refs/heads/main",
+          "sha": "89abcdef0123456789abcdef0123456789abcdef",
+          "actorId": 1001,
+          "runnerEnvironment": "github-hosted"
+        }
+      }
+    }
+  ]
+}
