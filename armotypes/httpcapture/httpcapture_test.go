@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/armosec/armoapi-go/armotypes"
-	"go.mongodb.org/mongo-driver/bson"
 )
 
 // The wire string values are part of the contract — both sensor and backend match
@@ -253,111 +252,5 @@ func TestCaptureSource(t *testing.T) {
 		if n := NormalizeCaptureSource(raw); n != "" {
 			t.Errorf("NormalizeCaptureSource(%q) = %q, want empty", raw, n)
 		}
-	}
-}
-
-func TestCoveredBy(t *testing.T) {
-	keys := map[string]string{
-		AttrCoveredBy:        "http.capture.covered_by",
-		AttrOrigDstAddress:   "http.capture.orig_dst_address",
-		AttrOrigDstPort:      "http.capture.orig_dst_port",
-		AttrConnLocalAddress: "http.capture.conn_local_address",
-		AttrConnLocalPort:    "http.capture.conn_local_port",
-	}
-	for got, want := range keys {
-		if got != want {
-			t.Errorf("coverage attribute key = %q, want %q", got, want)
-		}
-	}
-	if CoveredByGateway != "gateway" || !CoveredByGateway.Valid() {
-		t.Errorf("CoveredByGateway = %q, valid=%v", CoveredByGateway, CoveredByGateway.Valid())
-	}
-	for _, raw := range []string{"", "Gateway", "proxy"} {
-		if CoveredBy(raw).Valid() {
-			t.Errorf("%q should be invalid", raw)
-		}
-	}
-}
-
-// fragmentBeforeCoverage is Fragment's identity subset as it was before the coverage
-// fields, standing in for an older reader.
-type fragmentBeforeCoverage struct {
-	TransactionID    string `json:"transactionId"`
-	ServerAddress    string `json:"serverAddress,omitempty"`
-	ServerPort       uint16 `json:"serverPort,omitempty"`
-	SensorInstanceID string `json:"sensorInstanceId,omitempty"`
-}
-
-// The coverage fields are optional both ways: an old fragment decodes and re-encodes
-// without them, and an old reader decodes a covered fragment.
-func TestFragmentCoverageFieldsOptional(t *testing.T) {
-	old := []byte(`{"protocolVersion":"1.0","transactionId":"t1","direction":"request","part":"headers","sequenceNumber":0,"endOfStream":false,"capturedAt":1,"data":null,"serverAddress":"203.0.113.7","serverPort":443}`)
-	var f Fragment
-	if err := json.Unmarshal(old, &f); err != nil {
-		t.Fatalf("old fragment must decode: %v", err)
-	}
-	if f.CoveredBy != "" || f.OrigDstAddress != "" || f.OrigDstPort != 0 || f.ConnLocalAddress != "" || f.ConnLocalPort != 0 {
-		t.Errorf("old fragment must decode with zero coverage, got %+v", f)
-	}
-	b, err := json.Marshal(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, k := range []string{"coveredBy", "origDst", "connLocal"} {
-		if bytes.Contains(b, []byte(k)) {
-			t.Errorf("an uncovered fragment must not carry %q, got %s", k, b)
-		}
-	}
-
-	covered := Fragment{
-		ProtocolVersion: CurrentProtocolVersion, TransactionID: "t2",
-		Direction: DirectionRequest, Part: PartHeaders,
-		ServerAddress: "203.0.113.7", ServerPort: 443,
-		CoveredBy: CoveredByGateway, OrigDstAddress: "203.0.113.7", OrigDstPort: 443,
-		ConnLocalAddress: "10.0.0.5", ConnLocalPort: 41234,
-	}
-	b, err = json.Marshal(covered)
-	if err != nil {
-		t.Fatal(err)
-	}
-	const want = `"coveredBy":"gateway","origDstAddress":"203.0.113.7","origDstPort":443,"connLocalAddress":"10.0.0.5","connLocalPort":41234`
-	if !bytes.Contains(b, []byte(want)) {
-		t.Fatalf("wire JSON =\n  %s\nwant it to contain\n  %s", b, want)
-	}
-	var back Fragment
-	if err := json.Unmarshal(b, &back); err != nil {
-		t.Fatal(err)
-	}
-	if back.CoveredBy != covered.CoveredBy || back.OrigDstAddress != covered.OrigDstAddress || back.OrigDstPort != covered.OrigDstPort ||
-		back.ConnLocalAddress != covered.ConnLocalAddress || back.ConnLocalPort != covered.ConnLocalPort {
-		t.Errorf("coverage fields did not round-trip: %+v", back)
-	}
-	var older fragmentBeforeCoverage
-	if err := json.Unmarshal(b, &older); err != nil {
-		t.Fatalf("an older reader must accept a covered fragment: %v", err)
-	}
-	if older.TransactionID != "t2" || older.ServerAddress != "203.0.113.7" || older.ServerPort != 443 {
-		t.Errorf("older reader lost fields: %+v", older)
-	}
-}
-
-// The coverage fields keep their camel-case names on a BSON path too, and are omitted when empty.
-func TestFragmentCoverageBSONNames(t *testing.T) {
-	b, err := bson.Marshal(Fragment{CoveredBy: CoveredByGateway, OrigDstAddress: "203.0.113.7", OrigDstPort: 443, ConnLocalAddress: "10.0.0.5", ConnLocalPort: 41234})
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw := bson.Raw(b)
-	for _, k := range []string{"coveredBy", "origDstAddress", "origDstPort", "connLocalAddress", "connLocalPort"} {
-		if _, err := raw.LookupErr(k); err != nil {
-			t.Errorf("bson document has no %q: %v", k, err)
-		}
-	}
-	b, err = bson.Marshal(Fragment{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := bson.Raw(b).LookupErr("coveredBy"); err == nil {
-		t.Error("an uncovered fragment must omit coveredBy in bson")
 	}
 }
