@@ -47,11 +47,15 @@ func ModelLocation(path string) string {
 // id (decoded, possibly an ARN) or the Gemini or Vertex AI model id. ok is false
 // for any other path.
 func ModelFromPath(path string) (model string, ok bool) {
-	path = cleanPath(path)
-	if m := bedrockModelPath.FindStringSubmatch(path); m != nil {
-		return m[1], true
+	if m, ok := pathModel(bedrockModelPath, path); ok {
+		return m, true
 	}
-	if m := vertexModelPath.FindStringSubmatch(path); m != nil {
+	return pathModel(vertexModelPath, path)
+}
+
+// pathModel returns the model re's first group captures from the cleaned path.
+func pathModel(re *regexp.Regexp, path string) (string, bool) {
+	if m := re.FindStringSubmatch(cleanPath(path)); m != nil {
 		return m[1], true
 	}
 	return "", false

@@ -46,7 +46,11 @@ func TestClassifyGatewayEndpoint(t *testing.T) {
 		{"generativelanguage.googleapis.com", GatewayEndpoint{Provider: SlugGoogle, Regional: true}, true},
 		{"api.groq.com", GatewayEndpoint{Provider: SlugGroq}, true},
 		// Control planes, gateways and non-providers are not model providers.
+		{"runtime-fips.sagemaker.us-east-1.amazonaws.com:443", GatewayEndpoint{Provider: SlugSageMaker, Region: "us-east-1", Regional: true}, true},
 		{"bedrock.us-east-1.amazonaws.com", GatewayEndpoint{}, false},
+		// SageMaker Studio and artifact buckets classify as model hosts but serve no inference.
+		{"sagemaker-studio-111122223333-abc.s3.us-east-2.amazonaws.com", GatewayEndpoint{}, false},
+		{"team-sagemaker.s3.eu-central-1.amazonaws.com", GatewayEndpoint{}, false},
 		{"api.sagemaker.eu-west-1.amazonaws.com", GatewayEndpoint{}, false},
 		{"api.githubcopilot.com", GatewayEndpoint{}, false},
 		{"example.com", GatewayEndpoint{}, false},
@@ -73,6 +77,8 @@ func TestGatewayPathModel(t *testing.T) {
 		// A path form counts only on the provider that serves it.
 		{SlugOpenAI, "/openai/deployments/d/chat/completions", "", false},
 		{SlugAnthropic, "/model/anthropic.claude-v2/invoke", "", false},
+		{SlugGoogle, "/model/anthropic.claude-v2/invoke", "", false},
+		{SlugBedrock, "/v1beta/models/gemini-2.5-pro:generateContent", "", false},
 	}
 	for _, tt := range tests {
 		m, ok := GatewayPathModel(tt.provider, tt.path)

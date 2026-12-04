@@ -39,8 +39,8 @@ provider labels.
 | Function | Answers |
 |---|---|
 | `PolicySlug(provider)` | the slug of a hosted model provider label (`Anthropic` gives `anthropic`, `AWS Bedrock` gives `bedrock`). The 22 slugs are the backend catalog's model provider values |
-| `ClassifyGatewayEndpoint(host)` | the slug, the host's region, whether the provider is regional (Bedrock, SageMaker, Google, watsonx) and whether its model ids can name an account (Bedrock). Only inference hosts count (and the SageMaker runtime); control planes, self-hosted gateways and LLMOps tools are not model providers |
-| `GatewayPathModel(provider, path)` | the model in the path: Bedrock and Google through `ModelFromPath`, and the Azure OpenAI deployment, which Azure serves whatever the body says |
+| `ClassifyGatewayEndpoint(host)` | the slug, the host's region, whether the provider is regional (Bedrock, SageMaker, Google, watsonx) and whether its model ids can name an account (Bedrock). Only inference hosts count, plus the SageMaker runtime (`runtime[-fips].sagemaker.<region>`); control planes, SageMaker Studio and artifact buckets, self-hosted gateways and LLMOps tools are not model providers |
+| `GatewayPathModel(provider, path)` | the model in the path, each provider reading only its own route form: the Bedrock model id, the Gemini or Vertex AI model, and the Azure OpenAI deployment, which Azure serves whatever the body says |
 | `GatewayModelSpellings(provider, host, model)` | the forms a policy model entry may match: the id (an ARN's resource id), its normalized identity, that without the vendor, and with the snapshot date; for a Bedrock custom model (`<base>/<id>`) the base model's forms too. Also the account a model ARN names |
 
 ## Deny and stream-error shapes

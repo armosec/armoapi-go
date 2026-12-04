@@ -63,6 +63,9 @@ func PolicySlug(provider string) (slug string, ok bool) {
 	return slug, ok
 }
 
+// sageMakerRuntime is the SageMaker invoke plane, runtime[-fips].sagemaker.<region>.
+var sageMakerRuntime = regexp.MustCompile(`^runtime(-fips)?\.sagemaker\.`)
+
 // regionalSlugs serve one endpoint per region.
 var regionalSlugs = map[string]bool{SlugBedrock: true, SlugSageMaker: true, SlugGoogle: true, SlugWatsonx: true}
 
@@ -81,8 +84,8 @@ func ClassifyGatewayEndpoint(host string) (GatewayEndpoint, bool) {
 		return GatewayEndpoint{}, false
 	}
 	slug, known := policySlugs[name]
-	// The SageMaker runtime classifies as a model host, its control plane as a control plane.
-	inference := kind == KindInference || (slug == SlugSageMaker && kind == KindModelHost)
+	// Of SageMaker's model-host names only the runtime serves inference; Studio and artifact buckets do not.
+	inference := kind == KindInference || (slug == SlugSageMaker && kind == KindModelHost && sageMakerRuntime.MatchString(normalizeHost(host)))
 	if !known || !inference {
 		return GatewayEndpoint{}, false
 	}
@@ -97,8 +100,10 @@ func ClassifyGatewayEndpoint(host string) (GatewayEndpoint, bool) {
 // GatewayPathModel returns the path's model: Bedrock, Google, or the Azure OpenAI deployment.
 func GatewayPathModel(provider, path string) (model string, ok bool) {
 	switch provider {
-	case SlugBedrock, SlugGoogle:
-		return ModelFromPath(path)
+	case SlugBedrock:
+		return pathModel(bedrockModelPath, path)
+	case SlugGoogle:
+		return pathModel(vertexModelPath, path)
 	case SlugAzureOpenAI:
 		return AzureDeployment(path)
 	}
