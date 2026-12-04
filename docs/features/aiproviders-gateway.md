@@ -68,7 +68,13 @@ provider's own overload error. Unlike a deny, the SDK is meant to retry it.
 |---|---|
 | `anthropic` | 529, `{"type":"error","error":{"type":"overloaded_error",...}}`, `x-should-retry: true` |
 | `openai`, `azure-openai` and the OpenAI-compatible APIs | 503, `{"error":{"type":"server_error","code":"sandbox_gateway_overloaded",...}}`, `x-should-retry: true` |
-| `bedrock`, `sagemaker` | 503, `x-amzn-ErrorType: ServiceUnavailableException`, `{"message":...}` |
+| `bedrock` | 503, `x-amzn-ErrorType: ServiceUnavailableException`, `{"message":...}` |
+| `sagemaker` | 503, `x-amzn-ErrorType: ServiceUnavailable`, `{"Message":...}`: the SageMaker runtime's own modeled 503 |
+
+Every overload answer carries `Retry-After: 2`; Anthropic's and OpenAI's also carry
+`retry-after-ms: 2000`, which their SDKs read first (`GatewayOverloadRetryAfter`). The Anthropic,
+OpenAI and Node AWS SDKs wait that long before each retry; boto3 and aws-sdk-go-v2 ignore it and
+use their own backoff.
 
 Any other provider gets `ok == false`, and the gateway falls back to a generic 503.
 

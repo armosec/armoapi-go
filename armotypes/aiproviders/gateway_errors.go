@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"hash/crc32"
 	"net/http"
+	"strconv"
+	"time"
 )
 
 // Error shape families of the providers' own APIs.
@@ -13,13 +15,14 @@ const (
 	shapeAnthropic = "anthropic"
 	shapeOpenAI    = "openai"
 	shapeAWS       = "aws"
+	shapeSageMaker = "sagemaker"
 )
 
 // shapeOf lists the providers with a known error shape; OpenAI-compatible APIs use OpenAI's.
 var shapeOf = map[string]string{
 	SlugAnthropic:   shapeAnthropic,
 	SlugBedrock:     shapeAWS,
-	SlugSageMaker:   shapeAWS,
+	SlugSageMaker:   shapeSageMaker,
 	SlugOpenAI:      shapeOpenAI,
 	SlugAzureOpenAI: shapeOpenAI,
 	SlugXAI:         shapeOpenAI,
@@ -38,6 +41,8 @@ const (
 	awsAccessDenied       = "AccessDeniedException"
 	awsStreamException    = "internalServerException"
 	awsServiceUnavailable = "ServiceUnavailableException"
+	// SageMaker runtime names its 503 without the Exception suffix, with an uppercase Message.
+	sageMakerServiceUnavailable = "ServiceUnavailable"
 )
 
 // OpenAI error codes the gateway sends.
@@ -50,6 +55,9 @@ const (
 // StatusAnthropicOverloaded is the status Anthropic's API sends when it is overloaded.
 const StatusAnthropicOverloaded = 529
 
+// GatewayOverloadRetryAfter is how long an overload answer asks the client to wait before retrying.
+const GatewayOverloadRetryAfter = 2 * time.Second
+
 // GatewayDenyResponse is the provider's own 403, which its SDK raises without retrying.
 func GatewayDenyResponse(provider, message string) (status int, header http.Header, body []byte, ok bool) {
 	h := http.Header{}
@@ -61,7 +69,7 @@ func GatewayDenyResponse(provider, message string) (status int, header http.Head
 	case shapeOpenAI:
 		h.Set("X-Should-Retry", "false")
 		return http.StatusForbidden, h, mustJSON(openAIError("permission_denied", OpenAICodePolicyDenied, message)), true
-	case shapeAWS:
+	case shapeAWS, shapeSageMaker:
 		h.Set("X-Amzn-Errortype", awsAccessDenied)
 		return http.StatusForbidden, h, mustJSON(map[string]string{"message": message}), true
 	}
@@ -69,19 +77,26 @@ func GatewayDenyResponse(provider, message string) (status int, header http.Head
 }
 
 // GatewayOverloadResponse is the provider's own overload error, which its SDK retries.
+// Retry-After (and retry-after-ms, which the Anthropic and OpenAI SDKs read first) asks for GatewayOverloadRetryAfter.
 func GatewayOverloadResponse(provider, message string) (status int, header http.Header, body []byte, ok bool) {
 	h := http.Header{}
 	h.Set("Content-Type", "application/json")
+	h.Set("Retry-After", strconv.Itoa(int(GatewayOverloadRetryAfter/time.Second)))
 	switch shapeOf[provider] {
 	case shapeAnthropic:
 		h.Set("X-Should-Retry", "true")
+		h.Set("Retry-After-Ms", strconv.Itoa(int(GatewayOverloadRetryAfter/time.Millisecond)))
 		return StatusAnthropicOverloaded, h, mustJSON(anthropicError("overloaded_error", message)), true
 	case shapeOpenAI:
 		h.Set("X-Should-Retry", "true")
+		h.Set("Retry-After-Ms", strconv.Itoa(int(GatewayOverloadRetryAfter/time.Millisecond)))
 		return http.StatusServiceUnavailable, h, mustJSON(openAIError("server_error", OpenAICodeOverloaded, message)), true
 	case shapeAWS:
 		h.Set("X-Amzn-Errortype", awsServiceUnavailable)
 		return http.StatusServiceUnavailable, h, mustJSON(map[string]string{"message": message}), true
+	case shapeSageMaker:
+		h.Set("X-Amzn-Errortype", sageMakerServiceUnavailable)
+		return http.StatusServiceUnavailable, h, mustJSON(map[string]string{"Message": message}), true
 	}
 	return 0, nil, nil, false
 }
@@ -93,7 +108,7 @@ func GatewayStreamError(provider, message string) (frame []byte, ok bool) {
 		return sseFrame("error", mustJSON(anthropicError("api_error", message))), true
 	case shapeOpenAI:
 		return sseFrame("", mustJSON(openAIError("server_error", OpenAICodeStreamEnded, message))), true
-	case shapeAWS:
+	case shapeAWS, shapeSageMaker:
 		return eventStreamException(awsStreamException, mustJSON(map[string]string{"message": message})), true
 	}
 	return nil, false

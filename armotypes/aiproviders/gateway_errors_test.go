@@ -49,7 +49,7 @@ func TestGatewayOverloadResponse(t *testing.T) {
 		{SlugAzureOpenAI, 503, "true", "", `{"error":{"message":"busy","type":"server_error","param":null,"code":"sandbox_gateway_overloaded"}}`},
 		{SlugDeepSeek, 503, "true", "", `{"error":{"message":"busy","type":"server_error","param":null,"code":"sandbox_gateway_overloaded"}}`},
 		{SlugBedrock, 503, "", "ServiceUnavailableException", `{"message":"busy"}`},
-		{SlugSageMaker, 503, "", "ServiceUnavailableException", `{"message":"busy"}`},
+		{SlugSageMaker, 503, "", "ServiceUnavailable", `{"Message":"busy"}`},
 	}
 	for _, tt := range tests {
 		st, h, body, ok := GatewayOverloadResponse(tt.provider, "busy")
@@ -59,6 +59,12 @@ func TestGatewayOverloadResponse(t *testing.T) {
 		assert.Equal(t, tt.retry, h.Get("X-Should-Retry"), tt.provider)
 		assert.Equal(t, tt.errType, h.Get("X-Amzn-Errortype"), tt.provider)
 		assert.JSONEq(t, tt.body, string(body), tt.provider)
+		assert.Equal(t, "2", h.Get("Retry-After"), tt.provider)
+		wantMs := ""
+		if tt.retry == "true" {
+			wantMs = "2000"
+		}
+		assert.Equal(t, wantMs, h.Get("Retry-After-Ms"), tt.provider)
 	}
 	for _, p := range []string{"", SlugGoogle, SlugMistral, SlugCohere, "unknown"} {
 		_, _, _, ok := GatewayOverloadResponse(p, "busy")
