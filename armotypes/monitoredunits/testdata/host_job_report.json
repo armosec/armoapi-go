@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "sender": "action",
+  "agentVersion": "v1.0.0",
+  "agentStartedAt": "2026-12-01T10:04:39Z",
+  "node": "runner-vm-01",
+  "sentAt": "2026-12-01T10:04:40Z",
+  "intervalSeconds": 0,
+  "entries": [
+    {
+      "type": "report",
+      "reason": "job-end",
+      "unit": { "kind": "host-job", "id": "github:123456:9912:1:GitHub Actions 1000000001:3f9a0c1d2b4e5f60" },
+      "reportedAt": "2026-12-01T10:04:40Z",
+      "action": { "version": "v1.0.0" },
+      "sensor": { "state": "exited", "exitCode": 0, "reason": "sensor-exited", "lastStatusAt": "2026-12-01T10:04:39Z" },
+      "ci": {
+        "provider": "github",
+        "github": { "repositoryId": 123456, "runId": 9912, "attempt": 1, "runnerName": "GitHub Actions 1000000001" }
+      }
+    }
+  ]
+}
