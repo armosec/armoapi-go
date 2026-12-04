@@ -59,6 +59,25 @@ Any other provider gets `ok == false`, and the gateway falls back to its generic
 message is the caller's. The gateway's processor doc records what each SDK does with these
 shapes.
 
+## Overload shape
+
+When the gateway sheds a request because it is overloaded, `GatewayOverloadResponse` gives the
+provider's own overload error. Unlike a deny, the SDK is meant to retry it.
+
+| Provider | `GatewayOverloadResponse` |
+|---|---|
+| `anthropic` | 529, `{"type":"error","error":{"type":"overloaded_error",...}}`, `x-should-retry: true` |
+| `openai`, `azure-openai` and the OpenAI-compatible APIs | 503, `{"error":{"type":"server_error","code":"sandbox_gateway_overloaded",...}}`, `x-should-retry: true` |
+| `bedrock` | 503, `x-amzn-ErrorType: ServiceUnavailableException`, `{"message":...}` |
+| `sagemaker` | 503, `x-amzn-ErrorType: ServiceUnavailable`, `{"Message":...}`: the SageMaker runtime's own modeled 503 |
+
+Every overload answer carries `Retry-After: 2`; Anthropic's and OpenAI's also carry
+`retry-after-ms: 2000`, which their SDKs read first (`GatewayOverloadRetryAfter`). The Anthropic,
+OpenAI and Node AWS SDKs wait that long before each retry; boto3 and aws-sdk-go-v2 ignore it and
+use their own backoff.
+
+Any other provider gets `ok == false`, and the gateway falls back to a generic 503.
+
 `RegionFromHost` returns the same region as `ClassifyEndpoint` for every AWS host. For Vertex
 AI and watsonx, `ClassifyEndpoint` (and so `NormalizeModelIdentity`) returns no region and is
 left that way: the Models rollups key on that value, so widening it would change them.
