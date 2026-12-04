@@ -31,7 +31,7 @@ Canonical shared type library for the Armosec platform. Defines domain types, co
 | `armotypes/cdr` | Cloud Detection & Response alert types |
 | `armotypes/ecs`, `armotypes/ecs/operator` | ECS wire types + AWS SDK converters shared with ecs-operator |
 | `armotypes/aisandbox` | AI-Sandbox `identity_key` format + constructors shared with private-node-agent |
-| `armotypes/aiproviders` | AI provider registry: host to provider, inference routes, where a request carries its model, model id normalization. Used by the private-node-agent gateway processor. See `docs/features/aiproviders-gateway.md` |
+| `armotypes/aiproviders` | AI provider registry: host to provider, inference routes, where a request carries its model, model id normalization, and the gateway's provider registry and deny shapes. Used by the sandbox gateway processor (kubescape/sandbox-gateway). See `docs/features/aiproviders-gateway.md` |
 | `armotypes/monitoredunits` | Monitored units message (sensor coverage) shared with private-node-agent. See `docs/features/monitored-units.md` |
 | `identifiers` | Workload/resource designator system (WLID, SID, PortalDesignator) |
 | `containerscan` | Container vulnerability scan report interfaces and v1 implementation |
@@ -47,7 +47,7 @@ event-ingester-service, cadashboardbe, config-service, kubevuln, kubescape, node
   backend services use belongs in `armosec/backend` (`internal/armosec-infra/apitypes`), not
   here. `notifications`, `broadcastevents` and `package_versions` moved there in SUB-9864
   and were removed from this repo in SUB-9866. `armotypes/aiproviders` was removed too and
-  came back in SUB-9951, when the private-node-agent gateway processor started using it.
+  came back in SUB-9951, when the sandbox gateway processor started using it.
   It is meant to be the only copy: until the backend's services import it, the backend
   still has its own under `internal/armosec-infra/apitypes/aiproviders`, and a change to
   one must be made to both.
