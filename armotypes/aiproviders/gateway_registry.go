@@ -110,6 +110,17 @@ func GatewayPathModel(provider, path string) (model string, ok bool) {
 	return "", false
 }
 
+// bedrockAsyncInvokeField is the body field of Bedrock StartAsyncInvoke (POST /async-invoke) that names the model.
+const bedrockAsyncInvokeField = "modelId"
+
+// GatewayBodyModelField returns the top-level body field that carries the model on a provider's route.
+func GatewayBodyModelField(provider, path string) string {
+	if provider == SlugBedrock && cleanPath(path) == "/async-invoke" {
+		return bedrockAsyncInvokeField
+	}
+	return ModelBodyField
+}
+
 // datedVersion is a YYYYMMDD snapshot date.
 var datedVersion = regexp.MustCompile(`^\d{8}$`)
 

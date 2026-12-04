@@ -87,6 +87,15 @@ func TestGatewayPathModel(t *testing.T) {
 	}
 }
 
+func TestGatewayBodyModelField(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, "modelId", GatewayBodyModelField(SlugBedrock, "/async-invoke"))
+	assert.Equal(t, "modelId", GatewayBodyModelField(SlugBedrock, "/async-invoke?x=1"))
+	assert.Equal(t, "model", GatewayBodyModelField(SlugBedrock, "/async-invoke/arn%3Ax"))
+	assert.Equal(t, "model", GatewayBodyModelField(SlugAnthropic, "/async-invoke"))
+	assert.Equal(t, "model", GatewayBodyModelField(SlugOpenAI, "/v1/chat/completions"))
+}
+
 func TestGatewayModelSpellings(t *testing.T) {
 	t.Parallel()
 	host := "bedrock-runtime.us-east-1.amazonaws.com"
