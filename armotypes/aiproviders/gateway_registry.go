@@ -5,8 +5,7 @@ import (
 	"strings"
 )
 
-// Policy slugs: the llm.provider values a sandbox policy names, one per hosted
-// model provider. They are stable wire values.
+// Policy slugs: the stable llm.provider values a sandbox policy names.
 const (
 	SlugAnthropic   = "anthropic"
 	SlugOpenAI      = "openai"
@@ -58,8 +57,7 @@ var policySlugs = map[string]string{
 	ProviderIBMWatsonx:   SlugWatsonx,
 }
 
-// PolicySlug returns the policy slug of a provider label; ok is false for a
-// provider that is not a hosted model provider.
+// PolicySlug returns the slug of a hosted model provider label.
 func PolicySlug(provider string) (slug string, ok bool) {
 	slug, ok = policySlugs[provider]
 	return slug, ok
@@ -70,16 +68,13 @@ var regionalSlugs = map[string]bool{SlugBedrock: true, SlugSageMaker: true, Slug
 
 // GatewayEndpoint is what the egress gateway needs to know about a host.
 type GatewayEndpoint struct {
-	Provider string // policy slug
-	Region   string // the region the host names, empty when none
-	Regional bool   // the provider serves one endpoint per region
-	// AccountScoped: model ids can name an account, as a Bedrock model ARN does.
-	AccountScoped bool
+	Provider      string // policy slug
+	Region        string // the region the host names, empty when none
+	Regional      bool   // the provider serves one endpoint per region
+	AccountScoped bool   // model ids can name an account, as a Bedrock ARN does
 }
 
-// ClassifyGatewayEndpoint names the hosted model provider a host serves
-// inference for. Control planes, model hubs and self-hosted gateways are not
-// model providers, so ok is false for them.
+// ClassifyGatewayEndpoint names the hosted model provider a host serves inference for.
 func ClassifyGatewayEndpoint(host string) (GatewayEndpoint, bool) {
 	name, kind, _, ok := ClassifyEndpoint(host)
 	if !ok {
@@ -99,9 +94,7 @@ func ClassifyGatewayEndpoint(host string) (GatewayEndpoint, bool) {
 	}, true
 }
 
-// GatewayPathModel returns the model a request path carries for a provider
-// that puts it there: the Bedrock model id, the Gemini or Vertex AI model, or
-// the Azure OpenAI deployment, which Azure serves whatever the body says.
+// GatewayPathModel returns the path's model: Bedrock, Google, or the Azure OpenAI deployment.
 func GatewayPathModel(provider, path string) (model string, ok bool) {
 	switch provider {
 	case SlugBedrock, SlugGoogle:
@@ -115,12 +108,11 @@ func GatewayPathModel(provider, path string) (model string, ok bool) {
 // datedVersion is a YYYYMMDD snapshot date.
 var datedVersion = regexp.MustCompile(`^\d{8}$`)
 
-// GatewayModelSpellings returns the forms of a model id a policy model entry
-// may match, and the account a Bedrock model ARN names. For a Bedrock custom
-// model (<base>/<id>) the base model's forms are added too.
+// GatewayModelSpellings returns the forms a model entry may match and a Bedrock ARN's account.
 func GatewayModelSpellings(provider, host, model string) (spellings []string, account string) {
 	id, account := BedrockARNModel(model)
 	spellings = modelSpellings(id, host)
+	// A Bedrock custom model, <base>/<id>, also matches its base model.
 	if base, _, found := strings.Cut(id, "/"); found && provider == SlugBedrock {
 		spellings = append(spellings, modelSpellings(base, host)...)
 	}

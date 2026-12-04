@@ -15,8 +15,7 @@ const (
 	shapeAWS       = "aws"
 )
 
-// shapeOf lists the providers whose SDKs read a known error shape; the
-// OpenAI-compatible APIs answer with the OpenAI error object.
+// shapeOf lists the providers with a known error shape; OpenAI-compatible APIs use OpenAI's.
 var shapeOf = map[string]string{
 	SlugAnthropic:   shapeAnthropic,
 	SlugBedrock:     shapeAWS,
@@ -46,10 +45,7 @@ const (
 	OpenAICodeStreamEnded  = "sandbox_gateway_stream_ended"
 )
 
-// GatewayDenyResponse is a 403 in the provider's own error shape, so its SDK
-// raises a permission error and does not retry: Anthropic permission_error,
-// the OpenAI error object, or AWS AccessDeniedException. ok is false for a
-// provider with no known shape.
+// GatewayDenyResponse is the provider's own 403, which its SDK raises without retrying.
 func GatewayDenyResponse(provider, message string) (status int, header http.Header, body []byte, ok bool) {
 	h := http.Header{}
 	h.Set("Content-Type", "application/json")
@@ -67,10 +63,7 @@ func GatewayDenyResponse(provider, message string) (status int, header http.Head
 	return 0, nil, nil, false
 }
 
-// GatewayStreamError is the frame that ends a stream the gateway cut: an
-// Anthropic SSE error event, an OpenAI SSE data line with an error object, or
-// an AWS event-stream exception message. ok is false for a provider with no
-// known shape.
+// GatewayStreamError is the provider's own frame that ends a stream the gateway cut.
 func GatewayStreamError(provider, message string) (frame []byte, ok bool) {
 	switch shapeOf[provider] {
 	case shapeAnthropic:
