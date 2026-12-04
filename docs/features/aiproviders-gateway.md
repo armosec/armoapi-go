@@ -59,6 +59,19 @@ Any other provider gets `ok == false`, and the gateway falls back to its generic
 message is the caller's. The gateway's processor doc records what each SDK does with these
 shapes.
 
+## Overload shape
+
+When the gateway sheds a request because it is overloaded, `GatewayOverloadResponse` gives the
+provider's own overload error. Unlike a deny, the SDK is meant to retry it.
+
+| Provider | `GatewayOverloadResponse` |
+|---|---|
+| `anthropic` | 529, `{"type":"error","error":{"type":"overloaded_error",...}}`, `x-should-retry: true` |
+| `openai`, `azure-openai` and the OpenAI-compatible APIs | 503, `{"error":{"type":"server_error","code":"sandbox_gateway_overloaded",...}}`, `x-should-retry: true` |
+| `bedrock`, `sagemaker` | 503, `x-amzn-ErrorType: ServiceUnavailableException`, `{"message":...}` |
+
+Any other provider gets `ok == false`, and the gateway falls back to a generic 503.
+
 `RegionFromHost` returns the same region as `ClassifyEndpoint` for every AWS host. For Vertex
 AI and watsonx, `ClassifyEndpoint` (and so `NormalizeModelIdentity`) returns no region and is
 left that way: the Models rollups key on that value, so widening it would change them.

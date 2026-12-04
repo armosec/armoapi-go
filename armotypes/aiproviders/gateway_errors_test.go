@@ -37,6 +37,35 @@ func TestGatewayDenyResponse(t *testing.T) {
 	}
 }
 
+func TestGatewayOverloadResponse(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		provider             string
+		status               int
+		retry, errType, body string
+	}{
+		{SlugAnthropic, 529, "true", "", `{"type":"error","error":{"type":"overloaded_error","message":"busy"}}`},
+		{SlugOpenAI, 503, "true", "", `{"error":{"message":"busy","type":"server_error","param":null,"code":"sandbox_gateway_overloaded"}}`},
+		{SlugAzureOpenAI, 503, "true", "", `{"error":{"message":"busy","type":"server_error","param":null,"code":"sandbox_gateway_overloaded"}}`},
+		{SlugDeepSeek, 503, "true", "", `{"error":{"message":"busy","type":"server_error","param":null,"code":"sandbox_gateway_overloaded"}}`},
+		{SlugBedrock, 503, "", "ServiceUnavailableException", `{"message":"busy"}`},
+		{SlugSageMaker, 503, "", "ServiceUnavailableException", `{"message":"busy"}`},
+	}
+	for _, tt := range tests {
+		st, h, body, ok := GatewayOverloadResponse(tt.provider, "busy")
+		require.True(t, ok, tt.provider)
+		assert.Equal(t, tt.status, st, tt.provider)
+		assert.Equal(t, "application/json", h.Get("Content-Type"), tt.provider)
+		assert.Equal(t, tt.retry, h.Get("X-Should-Retry"), tt.provider)
+		assert.Equal(t, tt.errType, h.Get("X-Amzn-Errortype"), tt.provider)
+		assert.JSONEq(t, tt.body, string(body), tt.provider)
+	}
+	for _, p := range []string{"", SlugGoogle, SlugMistral, SlugCohere, "unknown"} {
+		_, _, _, ok := GatewayOverloadResponse(p, "busy")
+		assert.False(t, ok, p)
+	}
+}
+
 func TestGatewayStreamError(t *testing.T) {
 	t.Parallel()
 	f, ok := GatewayStreamError(SlugAnthropic, "cut")

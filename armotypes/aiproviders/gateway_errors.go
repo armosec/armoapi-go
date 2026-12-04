@@ -35,15 +35,20 @@ var shapeOf = map[string]string{
 
 // AWS error types, as the AWS services send them.
 const (
-	awsAccessDenied    = "AccessDeniedException"
-	awsStreamException = "internalServerException"
+	awsAccessDenied       = "AccessDeniedException"
+	awsStreamException    = "internalServerException"
+	awsServiceUnavailable = "ServiceUnavailableException"
 )
 
 // OpenAI error codes the gateway sends.
 const (
 	OpenAICodePolicyDenied = "sandbox_policy_denied"
 	OpenAICodeStreamEnded  = "sandbox_gateway_stream_ended"
+	OpenAICodeOverloaded   = "sandbox_gateway_overloaded"
 )
+
+// StatusAnthropicOverloaded is the status Anthropic's API sends when it is overloaded.
+const StatusAnthropicOverloaded = 529
 
 // GatewayDenyResponse is the provider's own 403, which its SDK raises without retrying.
 func GatewayDenyResponse(provider, message string) (status int, header http.Header, body []byte, ok bool) {
@@ -59,6 +64,24 @@ func GatewayDenyResponse(provider, message string) (status int, header http.Head
 	case shapeAWS:
 		h.Set("X-Amzn-Errortype", awsAccessDenied)
 		return http.StatusForbidden, h, mustJSON(map[string]string{"message": message}), true
+	}
+	return 0, nil, nil, false
+}
+
+// GatewayOverloadResponse is the provider's own overload error, which its SDK retries.
+func GatewayOverloadResponse(provider, message string) (status int, header http.Header, body []byte, ok bool) {
+	h := http.Header{}
+	h.Set("Content-Type", "application/json")
+	switch shapeOf[provider] {
+	case shapeAnthropic:
+		h.Set("X-Should-Retry", "true")
+		return StatusAnthropicOverloaded, h, mustJSON(anthropicError("overloaded_error", message)), true
+	case shapeOpenAI:
+		h.Set("X-Should-Retry", "true")
+		return http.StatusServiceUnavailable, h, mustJSON(openAIError("server_error", OpenAICodeOverloaded, message)), true
+	case shapeAWS:
+		h.Set("X-Amzn-Errortype", awsServiceUnavailable)
+		return http.StatusServiceUnavailable, h, mustJSON(map[string]string{"message": message}), true
 	}
 	return 0, nil, nil, false
 }
