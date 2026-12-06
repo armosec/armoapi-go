@@ -137,7 +137,9 @@ func (m *Message) SetMonitoredUnitIDs(ids []string) {
 type Entry struct {
 	Type   EntryType `json:"type"`
 	Reason Reason    `json:"reason"`
-	// Unit is the monitored unit. A stop entry carries only Kind and ID.
+	// Unit is the monitored unit. A stop entry carries only Kind and ID, except
+	// a ci-job stop entry, which also carries its attributes (the final job
+	// state).
 	Unit Unit `json:"unit"`
 	// MonitoredFrom is when the sensor started to monitor the unit. Set on a
 	// start entry.
