@@ -28,7 +28,8 @@ const (
 // system before it shows them as verified.
 //
 // Each provider has its own block, because the keys of a run differ between CI
-// systems. Exactly one block matches Provider. A consumer that does not know a
+// systems. At most one block matches Provider; it is absent when HintSource is
+// none, so a consumer checks it for nil. A consumer that does not know a
 // provider still gets Provider, and ignores the block.
 //
 // Wire contract: docs/features/monitored-units.md
