@@ -5,6 +5,7 @@ owner: "@armosec/runtime"
 scope: repo
 related_code:
   - armotypes/monitoredunits/monitoredunits.go
+  - armotypes/monitoredunits/hostjob.go
   - armotypes/ciidentity.go
   - armotypes/runtimeincidents.go
 ---
@@ -22,8 +23,9 @@ sides.
 | Type | Package | Sent by | Read by |
 |------|---------|---------|---------|
 | `Message`, `Entry`, `Unit`, `K8sPodAttributes` | `armotypes/monitoredunits` | private-node-agent | event-ingester-service |
+| `HostJobAttributes`, `ActionInfo`, `SensorReport` | `armotypes/monitoredunits` | private-node-agent (runner mode), the sensor GitHub Action | event-ingester-service |
 | `RuntimeAlertK8sDetails.WorkloadLabels` | `armotypes` | node-agent | event-ingester-service |
-| `CIIdentity`, `GitHubCIIdentity` | `armotypes` | no sensor yet | event-ingester-service |
+| `CIIdentity`, `GitHubCIIdentity` | `armotypes` | private-node-agent (runner mode) | event-ingester-service |
 
 ## Monitored units message (`armotypes/monitoredunits`)
 
@@ -109,6 +111,36 @@ JSON `null`).
 The examples of the contract are the golden files in `armotypes/monitoredunits/testdata/`. The
 tests decode and encode them and compare the JSON.
 
+### The `host-job` unit (GitHub-hosted runners)
+
+`UnitKindHostJob` (`host-job`) is one CI job on a host outside Kubernetes, such as a
+GitHub-hosted runner. Contract: section 16 of the contract doc. The types are in
+`armotypes/monitoredunits/hostjob.go`.
+
+- `Unit.ID` is an opaque string, unique per job run. A consumer never parses it.
+- `Unit.Attributes` is a `HostJobAttributes`: `kernelRelease`, `osId`, `osVersion`, `arch`
+  (`x64`, `arm64`), `imageOs`, `imageVersion`, `deliveryMode` (`binary`: the only delivery way in
+  phase 3a; `image` is reserved for later and not sent), `sensorRef` (the SHA-256 checksum of the
+  sensor package),
+  `signals` (one key per signal: `exec`, `open`, `connect`, `dns`; value `ok`, `missing` or
+  `degraded`) and `signalsCheckedAt`. All optional. `NewHostJobUnit` builds the unit and
+  `Unit.HostJobAttributes()` decodes it, with the same errors as `K8sPodAttributes()`.
+- Two senders use the same message. `Message.Sender` (`sender`) is `agent` (or absent) or
+  `action`, the CI step that starts the sensor.
+- The action sends two new entry types: `launch` (`EntryTypeLaunch`, reasons `starting`,
+  `skipped-unsupported`, `skipped-disabled`, with `launchedAt` and `action`) and `report`
+  (`EntryTypeReport`, reason `job-end`, with `reportedAt`, `action` and `sensor`).
+- `sensor` is a `SensorReport`: `state` (`running`, `exited`, `never-started`, `not-launched`),
+  `exitCode` (a pointer, so that `0` is sent), `reason` (a short code such as
+  `binary-download-failed`; `image-pull-failed` is reserved for an image delivery and not sent in
+  phase 3a) and `lastStatusAt`.
+- A new stop reason `sensor-error` (`ReasonSensorError`) carries a short code in `Entry.Error`.
+- `Message.Sequence` (`sequence`) and `Message.EventsDropped` (`eventsDropped`) are reserved for
+  gap detection. Zero means not sent.
+
+Every new field is optional and has `omitempty`, so a phase 1 message encodes to the same JSON as
+before. Golden files: `host_job_launch.json`, `host_job_start.json`, `host_job_report.json`.
+
 ## `workloadLabels` on the alert
 
 `RuntimeAlertK8sDetails.WorkloadLabels` holds the labels of the pod's owner workload, the one
@@ -150,9 +182,26 @@ Limits:
 - **Every field of a block is optional.** A sensor sends what it knows.
 - **The values are keys for a lookup, not facts.** The reporting workload may run untrusted
   code. A consumer confirms the values with the CI system before it shows them as verified.
-- **No sensor sends it yet.** A sensor that reports pods leaves it nil, and the consumer derives
-  the identity from the pod labels and `workloadLabels`. It is defined now so that a later
-  sensor with no pod labels (for example on a VM runner) needs no change of the contract.
+- **A sensor that reports pods leaves it nil**, and the consumer derives the identity from the
+  pod labels and `workloadLabels`. A sensor with no pod labels, such as the host agent on a
+  GitHub-hosted runner, sends it on every `host-job` entry and every alert.
+
+`GitHubCIIdentity` fields, each with its source on the runner:
+
+| JSON | Source | Role |
+|------|--------|------|
+| `repositoryId` | `GITHUB_REPOSITORY_ID` | Key |
+| `runId` | `GITHUB_RUN_ID` | Key |
+| `attempt` | `GITHUB_RUN_ATTEMPT` | Key |
+| `runnerName` | `RUNNER_NAME` | Key. Not unique across runs on a hosted runner |
+| `checkRunId` | the `job.check_run_id` expression | Key, used first when set. The job ID of the GitHub jobs API |
+| `job` | `GITHUB_JOB` | Display only, never a join key: the job key of the workflow file, which repeats in a matrix |
+| `repository`, `eventName`, `actorId` | `GITHUB_REPOSITORY`, `GITHUB_EVENT_NAME`, `GITHUB_ACTOR_ID` | Check against the stored GitHub data |
+| `workflowRef`, `ref`, `sha` | `GITHUB_WORKFLOW_REF`, `GITHUB_REF`, `GITHUB_SHA` | Display only |
+| `runnerEnvironment` | `RUNNER_ENVIRONMENT` (`github-hosted`, `self-hosted`) | Selects the hosted-runner rules |
+
+The key of a hosted job run is (`repositoryId`, `runId`, `attempt`, `runnerName`), or
+`checkRunId` when it is set.
 
 ## Consumers
 
