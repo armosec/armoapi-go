@@ -1,0 +1,19 @@
+{
+  "provider": "github",
+  "jobState": "ended",
+  "jobStartedAt": "2026-12-03T10:00:01Z",
+  "jobEndedAt": "2026-12-03T10:04:30Z",
+  "hintSource": "process",
+  "github": {
+    "runnerName": "arc-k8s-test-runner-6qn6k",
+    "runId": 46582544655,
+    "attempt": 2,
+    "job": "test",
+    "eventName": "pull_request",
+    "ref": "refs/pull/12/merge",
+    "headRef": "feature-x",
+    "runnerEnvironment": "self-hosted",
+    "ownerId": 2002,
+    "owner": "example-org"
+  }
+}

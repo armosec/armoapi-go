@@ -83,7 +83,7 @@ Use `SetMonitoredUnitIDs` to build a periodic list and `IsPeriodicList` to test 
 | `MonitoredUntil` | stop | When the sensor stopped monitoring the unit |
 | `CI` | both, optional | See "CI identity" |
 
-A stop entry carries only `Unit.Kind` and `Unit.ID`.
+A stop entry carries only `Unit.Kind` and `Unit.ID`, except a `ci-job` stop entry (below).
 
 Reasons:
 
@@ -106,7 +106,9 @@ JSON `null`).
 - `Unit.Attributes` is raw JSON for the same reason: the attributes of an unknown kind pass
   through unchanged.
 - A new optional field does not raise `SchemaVersion`.
-- The package has no `Validate` method. Which entries a consumer accepts is its own decision.
+- Decoding never rejects a message. `Message.Validate()` checks only the rules that tie fields
+  together, today the `ci-job` rules (see below). What a consumer does with a message that fails
+  is its own decision.
 
 The examples of the contract are the golden files in `armotypes/monitoredunits/testdata/`. The
 tests decode and encode them and compare the JSON.
@@ -140,6 +142,34 @@ GitHub-hosted runner. Contract: section 16 of the contract doc. The types are in
 
 Every new field is optional and has `omitempty`, so a phase 1 message encodes to the same JSON as
 before. Golden files: `host_job_launch.json`, `host_job_start.json`, `host_job_report.json`.
+
+### The `ci-job` unit (ARC runner pods)
+
+`UnitKindCIJob` (`ci-job`) is one CI job on a runner pod in Kubernetes, such as an ARC runner.
+Contract: the ARC section of the contract doc, next to section 16. The types are in
+`armotypes/monitoredunits/cijob.go`.
+
+- `Unit.ID` is `<pod UID>/job/<worker start time>`, the start time of the job's worker process
+  (`Runner.Worker` on GitHub) in decimal nanoseconds since boot, so the same job keeps its ID
+  across a sensor restart. `CIJobUnitID` builds it. A consumer stores it and does not need to
+  parse it.
+- `Unit.StartedAt` is the worker's start in wall-clock time, the same value as
+  `ci.jobStartedAt` on the job's alerts.
+- `Unit.Attributes` is a `CIJobAttributes`: `podName`, `namespace`, `podUID` and `jobState`.
+  `jobState` is `running` on the start entry; on the stop entry `ended` when the sensor saw the
+  worker exit, otherwise `unknown`. Unlike a `k8s-pod` stop entry, a `ci-job` stop entry carries
+  the attributes. `NewCIJobUnit` builds the unit and `Unit.CIJobAttributes()` decodes it, with
+  the same errors as `K8sPodAttributes()`.
+- Reasons are the existing ones: start with `unit-started` (the worker's exec), or
+  `agent-started` (a sensor restart found the worker running); stop with `unit-ended` (the worker
+  exited, or the pod went first), `agent-stopping` or `timeout` (consumer only).
+- **A `ci-job` entry carries no `ci` block.** The job's environment is not trusted, and a run ID
+  stored in coverage would be read as a fact. The runner is named by its pod.
+- **`clusterName` is required** in a message with a `ci-job` entry. `Message.Validate()` returns
+  `ErrCIJobWithoutCluster` for one without it, and `ErrCIJobWithCI` for a `ci-job` entry with a
+  `ci` block.
+
+Golden files: `ci_job_start.json`, `ci_job_stop.json`.
 
 ## `workloadLabels` on the alert
 
@@ -182,9 +212,28 @@ Limits:
 - **Every field of a block is optional.** A sensor sends what it knows.
 - **The values are keys for a lookup, not facts.** The reporting workload may run untrusted
   code. A consumer confirms the values with the CI system before it shows them as verified.
-- **A sensor that reports pods leaves it nil**, and the consumer derives the identity from the
-  pod labels and `workloadLabels`. A sensor with no pod labels, such as the host agent on a
-  GitHub-hosted runner, sends it on every `host-job` entry and every alert.
+- **Who sends it.** A sensor with no pod labels, such as the host agent on a GitHub-hosted
+  runner, sends it on every `host-job` entry and every alert. A Kubernetes sensor sends it on
+  alerts from CI runner pods (ARC), from the job's environment; for other pods it leaves it nil,
+  and the consumer derives the identity from the pod labels and `workloadLabels`. It is never on a
+  `ci-job` entry.
+
+What the sensor observed itself sits on `ci`, next to `provider`, not in a provider block:
+
+| JSON | Meaning |
+|------|---------|
+| `jobState` | The job-running state of the runner when the alert was stamped: `before-job` (no job started, and no event lost since the runner started), `running`, `ended` (the alert belongs to the job that ended), `unknown` |
+| `jobStartedAt` | When the sensor saw the job start (on ARC, the `Runner.Worker` exec) |
+| `jobEndedAt` | When the sensor saw the job end. With `ended` |
+| `hintSource` | Where the provider block was read: `process` (the alerting process's environment), `ancestor` (an ancestor's), `none` (no CI environment found; no provider block) |
+
+```json
+"ci": { "provider": "github", "jobState": "running", "jobStartedAt": "2026-12-03T10:00:01Z", "hintSource": "ancestor",
+        "github": { "runnerName": "arc-k8s-test-runner-6qn6k", "runnerEnvironment": "self-hosted", "runId": 46582544654, "attempt": 1 } }
+```
+
+All four are optional and plain strings or times. Golden files: `armotypes/testdata/ci_identity_arc_*.json`,
+one per state.
 
 `GitHubCIIdentity` fields, each with its source on the runner:
 
@@ -198,7 +247,10 @@ Limits:
 | `job` | `GITHUB_JOB` | Display only, never a join key: the job key of the workflow file, which repeats in a matrix |
 | `repository`, `eventName`, `actorId` | `GITHUB_REPOSITORY`, `GITHUB_EVENT_NAME`, `GITHUB_ACTOR_ID` | Check against the stored GitHub data |
 | `workflowRef`, `ref`, `sha` | `GITHUB_WORKFLOW_REF`, `GITHUB_REF`, `GITHUB_SHA` | Display only |
-| `runnerEnvironment` | `RUNNER_ENVIRONMENT` (`github-hosted`, `self-hosted`) | Selects the hosted-runner rules |
+| `runnerEnvironment` | `RUNNER_ENVIRONMENT` (`github-hosted`, `self-hosted`) | Selects the hosted-runner rules. ARC sends `self-hosted` |
+| `ownerId` | `GITHUB_REPOSITORY_OWNER_ID` | Check against the stored GitHub data |
+| `owner` | `GITHUB_REPOSITORY_OWNER` | Display only |
+| `headRef` | `GITHUB_HEAD_REF` (pull requests only) | Display only |
 
 The key of a hosted job run is (`repositoryId`, `runId`, `attempt`, `runnerName`), or
 `checkRunId` when it is set.

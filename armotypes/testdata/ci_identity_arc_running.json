@@ -1,0 +1,22 @@
+{
+  "provider": "github",
+  "jobState": "running",
+  "jobStartedAt": "2026-12-03T10:00:01Z",
+  "hintSource": "ancestor",
+  "github": {
+    "runnerName": "arc-k8s-test-runner-6qn6k",
+    "runId": 46582544654,
+    "attempt": 1,
+    "job": "k8s_container",
+    "repositoryId": 1248026211,
+    "repository": "example-org/example-repo",
+    "workflowRef": "example-org/example-repo/.github/workflows/x.yml@refs/heads/main",
+    "eventName": "workflow_dispatch",
+    "ref": "refs/heads/main",
+    "sha": "77ddfb6a0123456789abcdef0123456789abcdef",
+    "actorId": 1001,
+    "runnerEnvironment": "self-hosted",
+    "ownerId": 2002,
+    "owner": "example-org"
+  }
+}

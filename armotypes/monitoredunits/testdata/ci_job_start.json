@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "agentVersion": "v0.3.95",
+  "agentStartedAt": "2026-12-03T08:00:00Z",
+  "clusterName": "arc-cluster",
+  "node": "arc-node-1",
+  "sentAt": "2026-12-03T10:00:02Z",
+  "intervalSeconds": 30,
+  "entries": [
+    {
+      "type": "start",
+      "reason": "unit-started",
+      "unit": {
+        "kind": "ci-job",
+        "id": "7f3e9c1a-5a0e-4c52-9d0b-1f2a3b4c5d6e/job/912345678901234",
+        "startedAt": "2026-12-03T10:00:01Z",
+        "attributes": {
+          "podName": "arc-k8s-test-runner-6qn6k",
+          "namespace": "arc-runners",
+          "podUID": "7f3e9c1a-5a0e-4c52-9d0b-1f2a3b4c5d6e",
+          "jobState": "running"
+        }
+      },
+      "monitoredFrom": "2026-12-03T10:00:01Z"
+    }
+  ]
+}

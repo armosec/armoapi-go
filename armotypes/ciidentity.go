@@ -1,5 +1,7 @@
 package armotypes
 
+import "time"
+
 // CIProvider names the CI system that a CIIdentity describes.
 type CIProvider string
 
@@ -12,23 +14,70 @@ const (
 // optional enrichment, next to the Kubernetes and ECS details of an alert, and
 // on an entry of a monitored units message.
 //
-// A sensor sets it only when it knows its own CI identity (for example a sensor
-// on a VM runner). A sensor that reports Kubernetes pods does not set it: the
-// consumer derives the identity from the pod and workload labels.
+// A sensor sets it when it knows the CI identity of the workload: a sensor on a
+// VM runner about itself, and a Kubernetes sensor about a CI runner pod (an ARC
+// runner, for example), from the job's environment. For other pods the consumer
+// derives the identity from the pod and workload labels.
+//
+// JobState, JobStartedAt, JobEndedAt and HintSource are what the sensor observed
+// itself, not values of the CI system, so they sit here and not in a provider
+// block.
 //
 // The values are keys for a lookup in the CI system, not facts. The reporting
 // workload may run untrusted code, so a consumer must confirm them with the CI
 // system before it shows them as verified.
 //
 // Each provider has its own block, because the keys of a run differ between CI
-// systems. Exactly one block matches Provider. A consumer that does not know a
+// systems. At most one block matches Provider; it is absent when HintSource is
+// none, so a consumer checks it for nil. A consumer that does not know a
 // provider still gets Provider, and ignores the block.
 //
 // Wire contract: docs/features/monitored-units.md
 type CIIdentity struct {
-	Provider CIProvider        `json:"provider" bson:"provider"`
-	GitHub   *GitHubCIIdentity `json:"github,omitempty" bson:"github,omitempty"`
+	Provider CIProvider `json:"provider" bson:"provider"`
+	// JobState is the job-running state of the runner when the alert was
+	// stamped. Empty when the sensor does not track it.
+	JobState CIJobState `json:"jobState,omitempty" bson:"jobState,omitempty"`
+	// JobStartedAt is when the sensor saw the job start (on ARC, the start of
+	// the Runner.Worker process).
+	JobStartedAt *time.Time `json:"jobStartedAt,omitempty" bson:"jobStartedAt,omitempty"`
+	// JobEndedAt is when the sensor saw the job end. Set with CIJobStateEnded.
+	JobEndedAt *time.Time `json:"jobEndedAt,omitempty" bson:"jobEndedAt,omitempty"`
+	// HintSource says where the sensor read the provider block from.
+	HintSource CIHintSource      `json:"hintSource,omitempty" bson:"hintSource,omitempty"`
+	GitHub     *GitHubCIIdentity `json:"github,omitempty" bson:"github,omitempty"`
 }
+
+// CIJobState is the job-running state of a CI runner, as the sensor observed
+// it. A plain string: a consumer keeps a value it does not know.
+type CIJobState string
+
+const (
+	// CIJobStateBeforeJob: no job has started on the runner. The sensor saw the
+	// runner from its start, saw no job start and lost no event since.
+	CIJobStateBeforeJob CIJobState = "before-job"
+	// CIJobStateRunning: a job is running.
+	CIJobStateRunning CIJobState = "running"
+	// CIJobStateEnded: the job ended. The alert belongs to that job.
+	CIJobStateEnded CIJobState = "ended"
+	// CIJobStateUnknown: the sensor cannot tell.
+	CIJobStateUnknown CIJobState = "unknown"
+)
+
+// CIHintSource says where the sensor read the provider block of a CIIdentity.
+// A plain string: a consumer keeps a value it does not know.
+type CIHintSource string
+
+const (
+	// CIHintSourceProcess: from the environment of the alerting process.
+	CIHintSourceProcess CIHintSource = "process"
+	// CIHintSourceAncestor: from the environment of an ancestor of the alerting
+	// process.
+	CIHintSourceAncestor CIHintSource = "ancestor"
+	// CIHintSourceNone: the sensor found no CI environment. The provider block
+	// is absent.
+	CIHintSourceNone CIHintSource = "none"
+)
 
 // GitHubRunnerEnvironment is the RUNNER_ENVIRONMENT value of a GitHub Actions
 // runner. A plain string: a consumer keeps a value it does not know.
@@ -80,4 +129,13 @@ type GitHubCIIdentity struct {
 	ActorID int64 `json:"actorId,omitempty" bson:"actorId,omitempty"`
 	// RunnerEnvironment is github-hosted or self-hosted (RUNNER_ENVIRONMENT).
 	RunnerEnvironment GitHubRunnerEnvironment `json:"runnerEnvironment,omitempty" bson:"runnerEnvironment,omitempty"`
+	// OwnerID is the ID of the repository owner (GITHUB_REPOSITORY_OWNER_ID).
+	// For a check only.
+	OwnerID int64 `json:"ownerId,omitempty" bson:"ownerId,omitempty"`
+	// Owner is the login of the repository owner (GITHUB_REPOSITORY_OWNER). For
+	// display only.
+	Owner string `json:"owner,omitempty" bson:"owner,omitempty"`
+	// HeadRef is the head branch of a pull request (GITHUB_HEAD_REF). Empty for
+	// other events. For display only.
+	HeadRef string `json:"headRef,omitempty" bson:"headRef,omitempty"`
 }
