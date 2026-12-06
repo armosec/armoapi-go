@@ -54,7 +54,8 @@ type GitHubCIIdentity struct {
 	// Attempt is the run attempt, starting at 1 (GITHUB_RUN_ATTEMPT).
 	Attempt int `json:"attempt,omitempty" bson:"attempt,omitempty"`
 	// Job is the job key of the workflow file (GITHUB_JOB). It repeats in a
-	// matrix and differs from a job's display name, so it is not a key.
+	// matrix and differs from a job's display name. Display only: never a join
+	// key.
 	Job string `json:"job,omitempty" bson:"job,omitempty"`
 	// RepositoryID is the ID of the repository (GITHUB_REPOSITORY_ID).
 	RepositoryID int64 `json:"repositoryId,omitempty" bson:"repositoryId,omitempty"`

@@ -63,14 +63,18 @@ const (
 	ArchArm64 Arch = "arm64"
 )
 
-// DeliveryMode is how the action started the sensor.
+// DeliveryMode is how the action started the sensor. A plain string: a consumer
+// keeps a value it does not know.
 type DeliveryMode string
 
 const (
-	// DeliveryModeImage: a container image started through the Docker socket.
-	DeliveryModeImage DeliveryMode = "image"
-	// DeliveryModeBinary: a native binary started with sudo.
+	// DeliveryModeBinary: the sensor binary, started with sudo, or through the
+	// Docker socket launcher in a container: job. The only delivery way in
+	// phase 3a.
 	DeliveryModeBinary DeliveryMode = "binary"
+	// DeliveryModeImage is reserved for a later image delivery. Not sent in
+	// phase 3a.
+	DeliveryModeImage DeliveryMode = "image"
 )
 
 // SignalState is the result of the sensor's self-test for one required signal.
@@ -108,7 +112,7 @@ type HostJobAttributes struct {
 	ImageOS      string `json:"imageOs,omitempty"`
 	ImageVersion string `json:"imageVersion,omitempty"`
 	// DeliveryMode and SensorRef come from the action: how the sensor started,
-	// and the image digest or binary checksum that was started.
+	// and the SHA-256 checksum of the sensor package that was started.
 	DeliveryMode DeliveryMode `json:"deliveryMode,omitempty"`
 	SensorRef    string       `json:"sensorRef,omitempty"`
 	// Signals holds one key per signal of the self-test. A consumer treats an
@@ -138,7 +142,9 @@ const (
 // Short codes for SensorReport.Reason. A plain string: a consumer keeps a code
 // it does not know.
 const (
-	SensorReasonDockerMissing        = "docker-missing"
+	SensorReasonDockerMissing = "docker-missing"
+	// SensorReasonImagePullFailed is reserved for an image delivery. Not sent in
+	// phase 3a.
 	SensorReasonImagePullFailed      = "image-pull-failed"
 	SensorReasonBinaryDownloadFailed = "binary-download-failed"
 	SensorReasonStartTimeout         = "start-timeout"

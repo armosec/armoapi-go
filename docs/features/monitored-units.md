@@ -119,7 +119,9 @@ GitHub-hosted runner. Contract: section 16 of the contract doc. The types are in
 
 - `Unit.ID` is an opaque string, unique per job run. A consumer never parses it.
 - `Unit.Attributes` is a `HostJobAttributes`: `kernelRelease`, `osId`, `osVersion`, `arch`
-  (`x64`, `arm64`), `imageOs`, `imageVersion`, `deliveryMode` (`image`, `binary`), `sensorRef`,
+  (`x64`, `arm64`), `imageOs`, `imageVersion`, `deliveryMode` (`binary`: the only delivery way in
+  phase 3a; `image` is reserved for later and not sent), `sensorRef` (the SHA-256 checksum of the
+  sensor package),
   `signals` (one key per signal: `exec`, `open`, `connect`, `dns`; value `ok`, `missing` or
   `degraded`) and `signalsCheckedAt`. All optional. `NewHostJobUnit` builds the unit and
   `Unit.HostJobAttributes()` decodes it, with the same errors as `K8sPodAttributes()`.
@@ -130,7 +132,8 @@ GitHub-hosted runner. Contract: section 16 of the contract doc. The types are in
   (`EntryTypeReport`, reason `job-end`, with `reportedAt`, `action` and `sensor`).
 - `sensor` is a `SensorReport`: `state` (`running`, `exited`, `never-started`, `not-launched`),
   `exitCode` (a pointer, so that `0` is sent), `reason` (a short code such as
-  `image-pull-failed`) and `lastStatusAt`.
+  `binary-download-failed`; `image-pull-failed` is reserved for an image delivery and not sent in
+  phase 3a) and `lastStatusAt`.
 - A new stop reason `sensor-error` (`ReasonSensorError`) carries a short code in `Entry.Error`.
 - `Message.Sequence` (`sequence`) and `Message.EventsDropped` (`eventsDropped`) are reserved for
   gap detection. Zero means not sent.
@@ -192,7 +195,7 @@ Limits:
 | `attempt` | `GITHUB_RUN_ATTEMPT` | Key |
 | `runnerName` | `RUNNER_NAME` | Key. Not unique across runs on a hosted runner |
 | `checkRunId` | the `job.check_run_id` expression | Key, used first when set. The job ID of the GitHub jobs API |
-| `job` | `GITHUB_JOB` | Display only: the job key of the workflow file, which repeats in a matrix |
+| `job` | `GITHUB_JOB` | Display only, never a join key: the job key of the workflow file, which repeats in a matrix |
 | `repository`, `eventName`, `actorId` | `GITHUB_REPOSITORY`, `GITHUB_EVENT_NAME`, `GITHUB_ACTOR_ID` | Check against the stored GitHub data |
 | `workflowRef`, `ref`, `sha` | `GITHUB_WORKFLOW_REF`, `GITHUB_REF`, `GITHUB_SHA` | Display only |
 | `runnerEnvironment` | `RUNNER_ENVIRONMENT` (`github-hosted`, `self-hosted`) | Selects the hosted-runner rules |

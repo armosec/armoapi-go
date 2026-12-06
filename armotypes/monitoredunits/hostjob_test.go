@@ -80,7 +80,7 @@ func TestDecodeHostJobStartAttributes(t *testing.T) {
 	assert.Equal(t, ArchX64, attrs.Arch)
 	assert.Equal(t, "ubuntu22", attrs.ImageOS)
 	assert.Equal(t, "20261124.1", attrs.ImageVersion)
-	assert.Equal(t, DeliveryModeImage, attrs.DeliveryMode)
+	assert.Equal(t, DeliveryModeBinary, attrs.DeliveryMode)
 	assert.Equal(t, SignalOK, attrs.Signals[SignalExec])
 	assert.Equal(t, SignalOK, attrs.Signals[SignalOpen])
 	assert.Equal(t, SignalOK, attrs.Signals[SignalConnect])

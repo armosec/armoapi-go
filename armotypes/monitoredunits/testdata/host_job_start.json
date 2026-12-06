@@ -22,7 +22,7 @@
           "arch": "x64",
           "imageOs": "ubuntu22",
           "imageVersion": "20261124.1",
-          "deliveryMode": "image",
+          "deliveryMode": "binary",
           "sensorRef": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
           "signals": { "exec": "ok", "open": "ok", "connect": "ok", "dns": "degraded" },
           "signalsCheckedAt": "2026-12-01T10:00:14Z"
