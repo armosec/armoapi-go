@@ -95,6 +95,23 @@ Reasons:
 | `ReasonAgentStopping` | `agent-stopping` | stop | sensor |
 | `ReasonTimeout` | `timeout` | stop | consumer only. A sensor never sends it |
 
+`K8sPodAttributes` fields:
+
+| Field | JSON | Meaning |
+|-------|------|---------|
+| `PodName`, `Namespace` | `podName`, `namespace` | The pod |
+| `Labels` | `labels` | The pod labels |
+| `WorkloadKind`, `WorkloadName` | `workloadKind`, `workloadName` | The owner workload, as the sensor resolves it |
+| `WorkloadLabels` | `workloadLabels` | The owner workload labels. See "`workloadLabels` on the alert" |
+| `ContainerNames` | `containerNames`, optional | Names of `spec.containers`, in spec order |
+| `InitContainerNames` | `initContainerNames`, optional | Names of `spec.initContainers`, in spec order, native sidecars (`restartPolicy: Always`) included |
+
+The two name lists are absent when the sensor does not know the pod spec, or predates the
+fields. A consumer reads absent as "not known", not as "no containers". They let the consumer
+tell how a pod runs without a call to the cluster: an ARC runner pod in dind mode has a `dind`
+container, a regular container in older ARC charts and a native sidecar in recent ones (seen on ARC 0.15.1),
+so the consumer looks in both lists.
+
 `NewK8sPodUnit` builds the unit of a start entry. `Unit.K8sPodAttributes()` decodes the
 attributes, and returns an error for another kind or for a unit with no attributes (absent, or a
 JSON `null`).

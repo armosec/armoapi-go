@@ -192,3 +192,31 @@ func TestK8sPodAttributesRejectsNull(t *testing.T) {
 	_, err = u.K8sPodAttributes()
 	assert.ErrorContains(t, err, "no attributes")
 }
+
+// The container names of a pod are optional: a sender that does not set them
+// sends no key, and a sender that does keeps the spec order.
+func TestK8sPodContainerNames(t *testing.T) {
+	started := time.Date(2026, 11, 18, 10, 0, 1, 0, time.UTC)
+
+	u, err := NewK8sPodUnit("uid-1", started, K8sPodAttributes{
+		PodName: "p", Namespace: "ns",
+		ContainerNames:     []string{"runner"},
+		InitContainerNames: []string{"init-dind-externals", "dind"},
+	})
+	require.NoError(t, err)
+	assert.Contains(t, string(u.Attributes), `"containerNames":["runner"]`)
+	assert.Contains(t, string(u.Attributes), `"initContainerNames":["init-dind-externals","dind"]`)
+	attrs, err := u.K8sPodAttributes()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"runner"}, attrs.ContainerNames)
+	assert.Equal(t, []string{"init-dind-externals", "dind"}, attrs.InitContainerNames)
+
+	u, err = NewK8sPodUnit("uid-2", started, K8sPodAttributes{PodName: "p", Namespace: "ns"})
+	require.NoError(t, err)
+	assert.NotContains(t, string(u.Attributes), "containerNames")
+	assert.NotContains(t, string(u.Attributes), "initContainerNames")
+	attrs, err = u.K8sPodAttributes()
+	require.NoError(t, err)
+	assert.Nil(t, attrs.ContainerNames)
+	assert.Nil(t, attrs.InitContainerNames)
+}
