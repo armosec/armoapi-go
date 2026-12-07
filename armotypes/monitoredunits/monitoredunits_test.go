@@ -193,8 +193,8 @@ func TestK8sPodAttributesRejectsNull(t *testing.T) {
 	assert.ErrorContains(t, err, "no attributes")
 }
 
-// The container names of a pod are optional: a sender that does not set them
-// sends no key, and a sender that does keeps the spec order.
+// The container names of a pod are optional: a sender that does not know them
+// sends no key, an empty known list is sent as [], and the spec order is kept.
 func TestK8sPodContainerNames(t *testing.T) {
 	started := time.Date(2026, 11, 18, 10, 0, 1, 0, time.UTC)
 
@@ -219,4 +219,18 @@ func TestK8sPodContainerNames(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, attrs.ContainerNames)
 	assert.Nil(t, attrs.InitContainerNames)
+
+	// A known spec with an empty list sends [], not an absent field: absent
+	// means "not known".
+	u, err = NewK8sPodUnit("uid-3", started, K8sPodAttributes{
+		PodName: "p", Namespace: "ns",
+		ContainerNames:     []string{"runner"},
+		InitContainerNames: []string{},
+	})
+	require.NoError(t, err)
+	assert.Contains(t, string(u.Attributes), `"initContainerNames":[]`)
+	attrs, err = u.K8sPodAttributes()
+	require.NoError(t, err)
+	assert.NotNil(t, attrs.InitContainerNames)
+	assert.Empty(t, attrs.InitContainerNames)
 }

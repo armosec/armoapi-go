@@ -193,14 +193,17 @@ type K8sPodAttributes struct {
 	// armotypes.RuntimeAlertK8sDetails.WorkloadLabels.
 	WorkloadLabels map[string]string `json:"workloadLabels,omitzero"`
 	// ContainerNames holds the names of the pod's containers (spec.containers),
-	// in spec order. Optional: absent when the sender does not know the pod
-	// spec, or predates the field.
-	ContainerNames []string `json:"containerNames,omitempty"`
+	// in spec order. Nil (absent) when the sender does not know the pod spec, or
+	// predates the field: not known. Non-nil when the spec is known, also when
+	// the list is empty: an empty list is sent as []. Same rule as
+	// WorkloadLabels.
+	ContainerNames []string `json:"containerNames,omitzero"`
 	// InitContainerNames holds the names of the pod's init containers
 	// (spec.initContainers), in spec order, native sidecars (restartPolicy
 	// Always) included. Recent ARC charts (seen on 0.15.1) run the dind daemon
-	// of a dind-mode runner as such a sidecar. Optional, as ContainerNames.
-	InitContainerNames []string `json:"initContainerNames,omitempty"`
+	// of a dind-mode runner as such a sidecar. Nil or empty by the same rule as
+	// ContainerNames: a pod with no init container sends [].
+	InitContainerNames []string `json:"initContainerNames,omitzero"`
 }
 
 // NewK8sPodUnit builds the unit of a start entry for a pod.
