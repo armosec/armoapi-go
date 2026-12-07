@@ -31,7 +31,7 @@ Canonical shared type library for the Armosec platform. Defines domain types, co
 | `armotypes/cdr` | Cloud Detection & Response alert types |
 | `armotypes/ecs`, `armotypes/ecs/operator` | ECS wire types + AWS SDK converters shared with ecs-operator |
 | `armotypes/aisandbox` | AI-Sandbox `identity_key` format + constructors shared with private-node-agent |
-| `armotypes/aiproviders` | AI provider registry: host to provider, inference routes, where a request carries its model, model id normalization, and the gateway's provider registry and deny shapes. Used by the sandbox gateway processor (kubescape/sandbox-gateway). See `docs/features/aiproviders-gateway.md` |
+| `armotypes/aiproviders` | AI provider registry: host to provider, inference routes, where a request carries its model, model id normalization, and the gateway's provider registry, deny and overload shapes. Used by the sandbox gateway processor (kubescape/sandbox-gateway). See `docs/features/aiproviders-gateway.md` |
 | `armotypes/monitoredunits` | Monitored units message (sensor coverage) shared with private-node-agent. See `docs/features/monitored-units.md` |
 | `identifiers` | Workload/resource designator system (WLID, SID, PortalDesignator) |
 | `containerscan` | Container vulnerability scan report interfaces and v1 implementation |
