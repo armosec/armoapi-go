@@ -33,6 +33,7 @@ const (
 	AlertSourcePlatformCloud                           // CDR alerts from cloud sources (e.g. CloudTrail, Cloud Audit Logs) (user facing: "Cloud Log Agent")
 	AlertSourcePlatformECSAgent                        // ecs-agent running on EC2 (user facing: "ECS Node Agent")
 	AlertSourcePlatformPtraceAgent                     // ptrace-agent running on fargate or other environments without eBPF (user facing: "Linux Ptrace Agent")
+	AlertSourcePlatformLambdaAgent                     // lambda-agent, the extension in an AWS Lambda function's execution environment (user facing: "AWS Lambda Agent")
 )
 
 type ProfileType int
@@ -78,6 +79,7 @@ const (
 	HostTypeGce        HostType = "gce"
 	HostTypeGke        HostType = "gke"
 	HostTypeKubernetes HostType = "kubernetes"
+	HostTypeLambda     HostType = "lambda" // an AWS Lambda function's execution environment
 	HostTypeOther      HostType = "other"
 )
 

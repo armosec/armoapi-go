@@ -200,3 +200,35 @@ func TestRuntimeAlertValidateRequiredFieldsByPlatform(t *testing.T) {
 		})
 	}
 }
+
+// The platform values are stored on alerts and incidents and the UI matches on
+// the numbers, so they must never shift. Add new platforms at the end only.
+func TestAlertSourcePlatformValues(t *testing.T) {
+	values := map[AlertSourcePlatform]int{
+		AlertSourcePlatformUnknown:     0,
+		AlertSourcePlatformK8sAgent:    1,
+		AlertSourcePlatformHostAgent:   2,
+		AlertSourcePlatformCloud:       3,
+		AlertSourcePlatformECSAgent:    4,
+		AlertSourcePlatformPtraceAgent: 5,
+		AlertSourcePlatformLambdaAgent: 6,
+	}
+	for platform, want := range values {
+		if int(platform) != want {
+			t.Errorf("platform %d: want %d", platform, want)
+		}
+	}
+}
+
+// A Lambda alert keeps the platform it was sent with: it has no ECS or pod
+// fields to derive one from, and would otherwise read as a host alert.
+func TestGetAlertSourcePlatformLambda(t *testing.T) {
+	alert := RuntimeAlert{AlertSourcePlatform: AlertSourcePlatformLambdaAgent}
+	if got := alert.GetAlertSourcePlatform(); got != AlertSourcePlatformLambdaAgent {
+		t.Fatalf("want LambdaAgent, got %d", got)
+	}
+	alert.RuleID = "R1047"
+	if err := alert.Validate(); err != nil {
+		t.Fatalf("Lambda alert without Kubernetes fields: %v", err)
+	}
+}
