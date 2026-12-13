@@ -113,6 +113,7 @@ func TestIsClusterBasedHostType(t *testing.T) {
 		HostTypeDoks,
 		HostTypeAutopilot,
 		HostTypeAci,
+		HostTypeLambda,
 		HostTypeOther,
 	}
 	for _, ht := range standalone {
