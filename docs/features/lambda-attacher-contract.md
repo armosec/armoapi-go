@@ -36,7 +36,10 @@ checkpointed full pass does not know its batch count in advance.
 - `runType`: `full` (every function in every region; once every batch has
   arrived, functions it did not name are gone, except in regions whose
   `regions[].error` is set), `check` (periodic, updates only what it names),
-  `event` (one EventBridge event).
+  `event` (one EventBridge event: `CreateFunction`,
+  `UpdateFunctionConfiguration`, `UpdateFunctionCode`, `TagResource` or
+  `UntagResource`). An `UpdateFunctionCode` event only reports the function
+  with its new `codeSha256` and `lastModified`; it never attaches or detaches.
 - `regions[]`: per-region counts, on the last batch of a `full` or `check` run.
   `counts.total` is the number of functions the run reported in that region
   across all its batches: the backend marks a region's missing functions as
@@ -44,13 +47,16 @@ checkpointed full pass does not know its batch count in advance.
   deletes anything.
 - `functions[]`: one row per function, `$LATEST` only, keyed by the
   unqualified ARN. ARN, name, region, runtime, architecture, memory, package
-  type, tags, status, and `codeSha256` (the function's `CodeSha256` from
-  `GetFunctionConfiguration`). Never env var values.
-- `codeSha256` is the profile reset signal: when it changes, new code was
-  deployed and the backend starts a new profile for the function. It is a
-  report field, not an env var, because a code deploy doesn't touch the
+  type, tags, status, `codeSha256` and `lastModified` (the function's
+  `CodeSha256` and `LastModified` from the same `GetFunctionConfiguration`
+  read). Never env var values.
+- `codeSha256` and `lastModified` are the `$LATEST` profile reset signal: when
+  `codeSha256` changes, new code was deployed and the backend starts a new
+  profile for the function; `lastModified` says when the code changed. They
+  are report fields, not env vars, because a code deploy doesn't touch the
   configuration and an env var would go stale (connect-flow §9 Q13). A deploy
-  shows at the next check run.
+  shows in the `UpdateFunctionCode` event report, and at the latest in the
+  next check run.
 
 `AttachStatus` is the inventory status column. There is no failed state:
 
@@ -89,7 +95,7 @@ Served per customer, so a release can go to a canary ring first.
 Default env var names are exported constants (`EnvExecWrapper` =
 `AWS_LAMBDA_EXEC_WRAPPER`, `EnvChainedWrapper` = `ARMO_CHAINED_WRAPPER`,
 `EnvCustomerGUID`, `EnvAPIURL`, `EnvStorageURL` = `ARMO_STORAGE_URL`,
-`EnvFunctionARN` = `ARMO_FUNCTION_ARN`, `EnvAPIKeyRef` = `ARMO_API_KEY_REF`,
+`EnvAPIKeyRef` = `ARMO_API_KEY_REF`,
 `EnvHTTPSProxy`, `EnvDisable` = `ARMO_DISABLE`, `EnvShimDebug` =
 `ARMO_SHIM_DEBUG`) and `DefaultWrapperPath` =
 `/opt/armo/wrapper`. `DefaultEnvVarNames` builds the full set. A release's

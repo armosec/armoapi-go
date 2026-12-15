@@ -91,7 +91,6 @@ const (
 	EnvCustomerGUID   = "ARMO_CUSTOMER_GUID"
 	EnvAPIURL         = "ARMO_API_URL"
 	EnvStorageURL     = "ARMO_STORAGE_URL"
-	EnvFunctionARN    = "ARMO_FUNCTION_ARN"
 	EnvAPIKeyRef      = "ARMO_API_KEY_REF"
 	EnvHTTPSProxy     = "ARMO_HTTPS_PROXY"
 	EnvDisable        = "ARMO_DISABLE"
@@ -117,9 +116,6 @@ type EnvVarNames struct {
 	// StorageURL is the storage gRPC endpoint the agent uploads and fetches
 	// profiles from.
 	StorageURL string `json:"storageUrl,omitempty"`
-	// FunctionARN is set to the function's unqualified ARN: the agent can't
-	// build it, since the account ID isn't in Lambda's env vars.
-	FunctionARN string `json:"functionArn,omitempty"`
 	// APIKeyRef is set to the ARN of the stack's secret in the function's
 	// region, never to the key itself.
 	APIKeyRef string `json:"apiKeyRef,omitempty"`
@@ -142,7 +138,6 @@ func DefaultEnvVarNames() EnvVarNames {
 		CustomerGUID:   EnvCustomerGUID,
 		APIURL:         EnvAPIURL,
 		StorageURL:     EnvStorageURL,
-		FunctionARN:    EnvFunctionARN,
 		APIKeyRef:      EnvAPIKeyRef,
 		HTTPSProxy:     EnvHTTPSProxy,
 		Disable:        EnvDisable,
@@ -160,7 +155,6 @@ func (e EnvVarNames) WithDefaults() EnvVarNames {
 		{&e.CustomerGUID, &d.CustomerGUID},
 		{&e.APIURL, &d.APIURL},
 		{&e.StorageURL, &d.StorageURL},
-		{&e.FunctionARN, &d.FunctionARN},
 		{&e.APIKeyRef, &d.APIKeyRef},
 		{&e.HTTPSProxy, &d.HTTPSProxy},
 		{&e.Disable, &d.Disable},
@@ -176,7 +170,7 @@ func (e EnvVarNames) WithDefaults() EnvVarNames {
 // roles returns each role's name, in a fixed order, empty ones included.
 func (e EnvVarNames) roles() []string {
 	return []string{e.ExecWrapper, e.ChainedWrapper, e.CustomerGUID, e.APIURL,
-		e.StorageURL, e.FunctionARN, e.APIKeyRef, e.HTTPSProxy, e.Disable, e.ShimDebug}
+		e.StorageURL, e.APIKeyRef, e.HTTPSProxy, e.Disable, e.ShimDebug}
 }
 
 // All returns every name detach removes: each non-empty role, then Remove.

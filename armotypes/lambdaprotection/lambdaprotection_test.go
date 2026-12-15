@@ -59,8 +59,8 @@ func TestReportExample(t *testing.T) {
 		t.Fatalf("reason lost: %+v", r.Functions[1])
 	}
 	for _, f := range r.Functions {
-		if f.CodeSha256 == "" {
-			t.Fatalf("codeSha256 lost: %+v", f)
+		if f.CodeSha256 == "" || f.LastModified == nil || f.LastModified.IsZero() {
+			t.Fatalf("codeSha256 or lastModified lost: %+v", f)
 		}
 	}
 }
@@ -227,7 +227,7 @@ func TestManifestValidate(t *testing.T) {
 		{"no wrapper", func(m *Manifest) { m.Releases[0].Contract.WrapperPath = "" }, "wrapperPath"},
 		{"env roles default", func(m *Manifest) { m.Releases[0].Contract.Env = EnvVarNames{} }, ""},
 		{"env role clash", func(m *Manifest) { m.Releases[0].Contract.Env.Disable = EnvAPIURL }, "used by two roles"},
-		{"new env role clash", func(m *Manifest) { m.Releases[1].Contract.Env.ShimDebug = EnvFunctionARN }, "used by two roles"},
+		{"new env role clash", func(m *Manifest) { m.Releases[1].Contract.Env.ShimDebug = EnvStorageURL }, "used by two roles"},
 		{"env role clashes with a default", func(m *Manifest) {
 			m.Releases[0].Contract.Env = EnvVarNames{APIURL: EnvExecWrapper}
 		}, "used by two roles"},
@@ -288,7 +288,7 @@ func TestEnvVarNamesDefaults(t *testing.T) {
 func TestEnvVarNamesAll(t *testing.T) {
 	e := EnvVarNames{Remove: []string{"ARMO_API_KEY"}}.WithDefaults()
 	want := []string{EnvExecWrapper, EnvChainedWrapper, EnvCustomerGUID, EnvAPIURL,
-		EnvStorageURL, EnvFunctionARN, EnvAPIKeyRef, EnvHTTPSProxy, EnvDisable, EnvShimDebug,
+		EnvStorageURL, EnvAPIKeyRef, EnvHTTPSProxy, EnvDisable, EnvShimDebug,
 		"ARMO_API_KEY"}
 	if got := e.All(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("All = %v, want %v", got, want)

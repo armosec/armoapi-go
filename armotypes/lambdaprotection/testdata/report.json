@@ -43,6 +43,7 @@
       "reason": "layer_limit",
       "message": "the function has 5 layers; the ARMO layer would be a 6th",
       "codeSha256": "q4uFBWl0E4Tjg0ad/Tc0r8kA7Wq9hgYQq8m1tdKRqvE=",
+      "lastModified": "2026-11-02T16:05:41Z",
       "observedAt": "2026-12-15T10:01:13Z"
     },
     {
@@ -55,6 +56,7 @@
       "packageType": "Zip",
       "status": "not_tagged",
       "codeSha256": "nQ0E7d9nHqRk1u0Hk6m4m3cHq3Vb6tKfP0bS8n8JkXo=",
+      "lastModified": "2026-09-20T07:12:09Z",
       "observedAt": "2026-12-15T10:01:13Z"
     }
   ]

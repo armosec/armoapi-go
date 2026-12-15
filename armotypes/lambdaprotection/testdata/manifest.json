@@ -18,7 +18,6 @@
           "customerGuid": "ARMO_CUSTOMER_GUID",
           "apiUrl": "ARMO_API_URL",
           "storageUrl": "ARMO_STORAGE_URL",
-          "functionArn": "ARMO_FUNCTION_ARN",
           "apiKeyRef": "ARMO_API_KEY_REF",
           "disable": "ARMO_DISABLE",
           "shimDebug": "ARMO_SHIM_DEBUG",

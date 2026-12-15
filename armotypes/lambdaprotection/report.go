@@ -34,8 +34,10 @@ const (
 	// looked at; functions it did not name are left as they are.
 	RunTypeCheck RunType = "check"
 	// RunTypeEvent is one EventBridge event (CreateFunction,
-	// UpdateFunctionConfiguration, TagResource, UntagResource) in the home
-	// region. It names only the functions the event touched.
+	// UpdateFunctionConfiguration, UpdateFunctionCode, TagResource,
+	// UntagResource) in the home region. It names only the functions the
+	// event touched. An UpdateFunctionCode event only reports the function
+	// (its new CodeSha256 and LastModified); it never attaches or detaches.
 	RunTypeEvent RunType = "event"
 )
 
@@ -201,11 +203,13 @@ type FunctionReport struct {
 	// Disabled is true when a protected function has the kill switch set.
 	Disabled bool `json:"disabled,omitempty"`
 
-	// CodeSha256 is the function's CodeSha256 from GetFunctionConfiguration.
-	// It is the profile reset signal: when it changes, the code was deployed
-	// and the backend starts a new profile for the function.
+	// CodeSha256 and LastModified come from the same GetFunctionConfiguration
+	// read of $LATEST. Together they are the profile reset signal: when
+	// CodeSha256 changes, new code was deployed and the backend starts a new
+	// profile for the function; LastModified says when that happened.
 	CodeSha256 string `json:"codeSha256,omitempty"`
-	// LastModified is the function's LastModified from AWS.
+	// LastModified is the function's LastModified: when its code or
+	// configuration last changed.
 	LastModified *time.Time `json:"lastModified,omitempty"`
 	ObservedAt   time.Time  `json:"observedAt"`
 }
