@@ -44,7 +44,13 @@ checkpointed full pass does not know its batch count in advance.
   deletes anything.
 - `functions[]`: one row per function, `$LATEST` only, keyed by the
   unqualified ARN. ARN, name, region, runtime, architecture, memory, package
-  type, tags, status. Never env var values.
+  type, tags, status, and `codeSha256` (the function's `CodeSha256` from
+  `GetFunctionConfiguration`). Never env var values.
+- `codeSha256` is the profile reset signal: when it changes, new code was
+  deployed and the backend starts a new profile for the function. It is a
+  report field, not an env var, because a code deploy doesn't touch the
+  configuration and an env var would go stale (connect-flow §9 Q13). A deploy
+  shows at the next check run.
 
 `AttachStatus` is the inventory status column. There is no failed state:
 
@@ -53,9 +59,11 @@ checkpointed full pass does not know its batch count in advance.
 | `not_tagged` | nothing; the inventory shows the Add button |
 | `pending` | optional `Reason`: `in_progress`, `layer_not_available`, `attach_error`, `detach_error` |
 | `protected` | `layerArn`; `agentVersion` from the manifest; `disabled` while the kill switch is on |
-| `not_supported` | a skip `Reason` (connect-flow §3.3): `unsupported_runtime`, `container_image`, `low_memory`, … |
+| `not_supported` | a skip `Reason` (connect-flow §3.3): `unsupported_runtime`, `container_image`, `layer_limit`, … |
 
 `AttacherReport.Validate` and `FunctionReport.Validate` enforce this table.
+`low_memory` stays reserved: phase 1 has no memory floor (the agent is
+slimmed instead), so no manifest rule produces it.
 
 ## Manifest
 
@@ -70,17 +78,20 @@ Served per customer, so a release can go to a canary ring first.
 - `disable` is the kill switch: the layer stays and the attacher sets the
   release's `contract.env.disable` variable to `"true"`.
 - `contract` carries the wrapper path, the env var names by role (exec
-  wrapper, chained wrapper, customer GUID, API URL, API key secret ARN,
-  HTTPS proxy, disable, plus `remove` for names older releases used) and the
-  supported-function rules (runtimes, architectures, package types, minimum
-  memory and timeout, layer, size and env size limits). Agent-side changes
+  wrapper, chained wrapper, customer GUID, API URL, storage URL, function
+  ARN, API key secret ARN, HTTPS proxy, disable, shim debug, plus `remove`
+  for names older releases used) and the supported-function rules (runtimes,
+  architectures, package types, minimum timeout, layer, size and env size
+  limits; no memory floor in phase 1). Agent-side changes
   ship as a new release in the manifest, not as an attacher release.
 - `minAttacherVersion`: an older attacher changes no function.
 
 Default env var names are exported constants (`EnvExecWrapper` =
 `AWS_LAMBDA_EXEC_WRAPPER`, `EnvChainedWrapper` = `ARMO_CHAINED_WRAPPER`,
-`EnvCustomerGUID`, `EnvAPIURL`, `EnvAPIKeyRef` = `ARMO_API_KEY_REF`,
-`EnvHTTPSProxy`, `EnvDisable` = `ARMO_DISABLE`) and `DefaultWrapperPath` =
+`EnvCustomerGUID`, `EnvAPIURL`, `EnvStorageURL` = `ARMO_STORAGE_URL`,
+`EnvFunctionARN` = `ARMO_FUNCTION_ARN`, `EnvAPIKeyRef` = `ARMO_API_KEY_REF`,
+`EnvHTTPSProxy`, `EnvDisable` = `ARMO_DISABLE`, `EnvShimDebug` =
+`ARMO_SHIM_DEBUG`) and `DefaultWrapperPath` =
 `/opt/armo/wrapper`. `DefaultEnvVarNames` builds the full set. A release's
 `contract.env` is the per-release source: a role it names wins, and
 `EnvVarNames.WithDefaults` fills the roles it leaves empty, so `env: {}`

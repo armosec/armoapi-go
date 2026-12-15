@@ -67,17 +67,19 @@ const (
 	ReasonUnsupportedRuntime      Reason = "unsupported_runtime"
 	ReasonUnsupportedArchitecture Reason = "unsupported_architecture"
 	ReasonContainerImage          Reason = "container_image"
-	ReasonLowMemory               Reason = "low_memory"
-	ReasonLowTimeout              Reason = "low_timeout"
-	ReasonLayerLimit              Reason = "layer_limit"
-	ReasonSizeLimit               Reason = "size_limit"
-	ReasonEnvSizeLimit            Reason = "env_size_limit"
-	ReasonWrapperUnchainable      Reason = "wrapper_unchainable"
-	ReasonCMKNoAccess             Reason = "cmk_env_no_access"
-	ReasonSnapStart               Reason = "snapstart"
-	ReasonManagedInstances        Reason = "managed_instances"
-	ReasonEdge                    Reason = "edge"
-	ReasonArmoOwned               Reason = "armo_owned"
+	// ReasonLowMemory is reserved: phase 1 has no memory floor (the agent is
+	// slimmed instead), so no rule produces it yet.
+	ReasonLowMemory          Reason = "low_memory"
+	ReasonLowTimeout         Reason = "low_timeout"
+	ReasonLayerLimit         Reason = "layer_limit"
+	ReasonSizeLimit          Reason = "size_limit"
+	ReasonEnvSizeLimit       Reason = "env_size_limit"
+	ReasonWrapperUnchainable Reason = "wrapper_unchainable"
+	ReasonCMKNoAccess        Reason = "cmk_env_no_access"
+	ReasonSnapStart          Reason = "snapstart"
+	ReasonManagedInstances   Reason = "managed_instances"
+	ReasonEdge               Reason = "edge"
+	ReasonArmoOwned          Reason = "armo_owned"
 )
 
 // Reasons for StatusPending.
@@ -199,6 +201,10 @@ type FunctionReport struct {
 	// Disabled is true when a protected function has the kill switch set.
 	Disabled bool `json:"disabled,omitempty"`
 
+	// CodeSha256 is the function's CodeSha256 from GetFunctionConfiguration.
+	// It is the profile reset signal: when it changes, the code was deployed
+	// and the backend starts a new profile for the function.
+	CodeSha256 string `json:"codeSha256,omitempty"`
 	// LastModified is the function's LastModified from AWS.
 	LastModified *time.Time `json:"lastModified,omitempty"`
 	ObservedAt   time.Time  `json:"observedAt"`

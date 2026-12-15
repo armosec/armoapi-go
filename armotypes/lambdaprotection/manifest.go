@@ -90,9 +90,12 @@ const (
 	EnvChainedWrapper = "ARMO_CHAINED_WRAPPER"
 	EnvCustomerGUID   = "ARMO_CUSTOMER_GUID"
 	EnvAPIURL         = "ARMO_API_URL"
+	EnvStorageURL     = "ARMO_STORAGE_URL"
+	EnvFunctionARN    = "ARMO_FUNCTION_ARN"
 	EnvAPIKeyRef      = "ARMO_API_KEY_REF"
 	EnvHTTPSProxy     = "ARMO_HTTPS_PROXY"
 	EnvDisable        = "ARMO_DISABLE"
+	EnvShimDebug      = "ARMO_SHIM_DEBUG"
 
 	// DefaultWrapperPath is the exec wrapper the ARMO layer ships.
 	DefaultWrapperPath = "/opt/armo/wrapper"
@@ -109,7 +112,14 @@ type EnvVarNames struct {
 	// was one; the ARMO wrapper calls it.
 	ChainedWrapper string `json:"chainedWrapper,omitempty"`
 	CustomerGUID   string `json:"customerGuid,omitempty"`
-	APIURL         string `json:"apiUrl,omitempty"`
+	// APIURL is the event-receiver (careportsreceiver) base URL.
+	APIURL string `json:"apiUrl,omitempty"`
+	// StorageURL is the storage gRPC endpoint the agent uploads and fetches
+	// profiles from.
+	StorageURL string `json:"storageUrl,omitempty"`
+	// FunctionARN is set to the function's unqualified ARN: the agent can't
+	// build it, since the account ID isn't in Lambda's env vars.
+	FunctionARN string `json:"functionArn,omitempty"`
 	// APIKeyRef is set to the ARN of the stack's secret in the function's
 	// region, never to the key itself.
 	APIKeyRef string `json:"apiKeyRef,omitempty"`
@@ -117,6 +127,9 @@ type EnvVarNames struct {
 	HTTPSProxy string `json:"httpsProxy,omitempty"`
 	// Disable is set to "true" while Manifest.Disable is on.
 	Disable string `json:"disable,omitempty"`
+	// ShimDebug is set only while debugging a function; the shim then writes
+	// diagnostic lines to stderr.
+	ShimDebug string `json:"shimDebug,omitempty"`
 	// Remove lists names earlier releases set that this one no longer uses.
 	Remove []string `json:"remove,omitempty"`
 }
@@ -128,9 +141,12 @@ func DefaultEnvVarNames() EnvVarNames {
 		ChainedWrapper: EnvChainedWrapper,
 		CustomerGUID:   EnvCustomerGUID,
 		APIURL:         EnvAPIURL,
+		StorageURL:     EnvStorageURL,
+		FunctionARN:    EnvFunctionARN,
 		APIKeyRef:      EnvAPIKeyRef,
 		HTTPSProxy:     EnvHTTPSProxy,
 		Disable:        EnvDisable,
+		ShimDebug:      EnvShimDebug,
 	}
 }
 
@@ -143,9 +159,12 @@ func (e EnvVarNames) WithDefaults() EnvVarNames {
 		{&e.ChainedWrapper, &d.ChainedWrapper},
 		{&e.CustomerGUID, &d.CustomerGUID},
 		{&e.APIURL, &d.APIURL},
+		{&e.StorageURL, &d.StorageURL},
+		{&e.FunctionARN, &d.FunctionARN},
 		{&e.APIKeyRef, &d.APIKeyRef},
 		{&e.HTTPSProxy, &d.HTTPSProxy},
 		{&e.Disable, &d.Disable},
+		{&e.ShimDebug, &d.ShimDebug},
 	} {
 		if *p.got == "" {
 			*p.got = *p.def
@@ -154,12 +173,17 @@ func (e EnvVarNames) WithDefaults() EnvVarNames {
 	return e
 }
 
+// roles returns each role's name, in a fixed order, empty ones included.
+func (e EnvVarNames) roles() []string {
+	return []string{e.ExecWrapper, e.ChainedWrapper, e.CustomerGUID, e.APIURL,
+		e.StorageURL, e.FunctionARN, e.APIKeyRef, e.HTTPSProxy, e.Disable, e.ShimDebug}
+}
+
 // All returns every name detach removes: each non-empty role, then Remove.
 // Call it on WithDefaults() to include the defaults.
 func (e EnvVarNames) All() []string {
 	var out []string
-	for _, n := range []string{e.ExecWrapper, e.ChainedWrapper, e.CustomerGUID,
-		e.APIURL, e.APIKeyRef, e.HTTPSProxy, e.Disable} {
+	for _, n := range e.roles() {
 		if n != "" {
 			out = append(out, n)
 		}
@@ -175,8 +199,6 @@ type Supported struct {
 	Architectures []string `json:"architectures"`
 	// PackageTypes is "Zip" in phase 1.
 	PackageTypes []string `json:"packageTypes"`
-	// MinMemoryMB: functions with less memory are skipped (low_memory).
-	MinMemoryMB int32 `json:"minMemoryMB"`
 	// MinTimeoutSeconds: functions with a shorter timeout are skipped
 	// (low_timeout); 0 means no rule.
 	MinTimeoutSeconds int32 `json:"minTimeoutSeconds,omitempty"`
@@ -315,8 +337,7 @@ func (r *Release) validate() error {
 	// not share a name, or detach and attach would fight over it.
 	seenEnv := map[string]bool{}
 	e := c.Env.WithDefaults()
-	for _, n := range []string{e.ExecWrapper, e.ChainedWrapper, e.CustomerGUID,
-		e.APIURL, e.APIKeyRef, e.HTTPSProxy, e.Disable} {
+	for _, n := range e.roles() {
 		if seenEnv[n] {
 			errs = append(errs, fmt.Errorf("contract.env: %s is used by two roles", n))
 		}

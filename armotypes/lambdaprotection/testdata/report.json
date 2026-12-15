@@ -26,6 +26,7 @@
       "status": "protected",
       "layerArn": "arn:aws:lambda:us-east-1:999999999999:layer:armo-lambda-agent-arm64:7",
       "agentVersion": "0.4.1",
+      "codeSha256": "Cdn2E1LsE8jG3mt+gYhOtmXUmHA6kQ1ZuxF5zfp4R2A=",
       "lastModified": "2026-12-14T08:30:00Z",
       "observedAt": "2026-12-15T10:01:12Z"
     },
@@ -39,8 +40,9 @@
       "packageType": "Zip",
       "tags": {"armo:lambda-agent": "on"},
       "status": "not_supported",
-      "reason": "low_memory",
-      "message": "memory 128 MB is below the 129 MB minimum",
+      "reason": "layer_limit",
+      "message": "the function has 5 layers; the ARMO layer would be a 6th",
+      "codeSha256": "q4uFBWl0E4Tjg0ad/Tc0r8kA7Wq9hgYQq8m1tdKRqvE=",
       "observedAt": "2026-12-15T10:01:13Z"
     },
     {
@@ -52,6 +54,7 @@
       "memoryMB": 512,
       "packageType": "Zip",
       "status": "not_tagged",
+      "codeSha256": "nQ0E7d9nHqRk1u0Hk6m4m3cHq3Vb6tKfP0bS8n8JkXo=",
       "observedAt": "2026-12-15T10:01:13Z"
     }
   ]
