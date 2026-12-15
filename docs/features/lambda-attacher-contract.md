@@ -38,6 +38,10 @@ checkpointed full pass does not know its batch count in advance.
   `regions[].error` is set), `check` (periodic, updates only what it names),
   `event` (one EventBridge event).
 - `regions[]`: per-region counts, on the last batch of a `full` or `check` run.
+  `counts.total` is the number of functions the run reported in that region
+  across all its batches: the backend marks a region's missing functions as
+  gone only when it holds that many rows from the run, so a lost batch never
+  deletes anything.
 - `functions[]`: one row per function, `$LATEST` only, keyed by the
   unqualified ARN. ARN, name, region, runtime, architecture, memory, package
   type, tags, status. Never env var values.
