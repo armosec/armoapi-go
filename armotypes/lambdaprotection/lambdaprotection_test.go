@@ -220,7 +220,11 @@ func TestManifestValidate(t *testing.T) {
 			m.Releases[0].Layers[0].LayerARN = "arn:aws:lambda:us-east-1:1:function:f"
 		}, "not a layer version ARN"},
 		{"no wrapper", func(m *Manifest) { m.Releases[0].Contract.WrapperPath = "" }, "wrapperPath"},
-		{"no disable env", func(m *Manifest) { m.Releases[0].Contract.Env.Disable = "" }, "contract.env.disable"},
+		{"env roles default", func(m *Manifest) { m.Releases[0].Contract.Env = EnvVarNames{} }, ""},
+		{"env role clash", func(m *Manifest) { m.Releases[0].Contract.Env.Disable = EnvAPIURL }, "used by two roles"},
+		{"env role clashes with a default", func(m *Manifest) {
+			m.Releases[0].Contract.Env = EnvVarNames{APIURL: EnvExecWrapper}
+		}, "used by two roles"},
 		{"no runtimes", func(m *Manifest) { m.Releases[0].Contract.Supported.Runtimes = nil }, "runtimes"},
 		{"no limits", func(m *Manifest) { m.Releases[0].Contract.Supported.MaxEnvBytes = 0 }, "maxEnvBytes"},
 	}
@@ -244,4 +248,54 @@ func checkErr(t *testing.T, err error, want string) {
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("error %v, want one containing %q", err, want)
 	}
+}
+
+func TestEnvVarNamesDefaults(t *testing.T) {
+	var m Manifest
+	decodeStrict(t, "testdata/manifest.json", &m)
+
+	// The current release names its roles; they are the defaults.
+	cur := m.Releases[0].Contract.Env
+	want := DefaultEnvVarNames()
+	want.HTTPSProxy = ""
+	want.Remove = []string{"ARMO_API_KEY"}
+	if got, _ := json.Marshal(cur); string(got) != mustJSON(t, want) {
+		t.Fatalf("example env = %s, want %s", got, mustJSON(t, want))
+	}
+	if m.Releases[0].Contract.WrapperPath != DefaultWrapperPath {
+		t.Fatalf("wrapperPath %q", m.Releases[0].Contract.WrapperPath)
+	}
+
+	// The older release names none: every role takes its default.
+	old := m.Releases[1].Contract.Env.WithDefaults()
+	if mustJSON(t, old) != mustJSON(t, DefaultEnvVarNames()) {
+		t.Fatalf("defaults not applied: %+v", old)
+	}
+
+	// A name the release sets wins over the default.
+	e := EnvVarNames{ChainedWrapper: "OTHER_CHAINED"}.WithDefaults()
+	if e.ChainedWrapper != "OTHER_CHAINED" || e.ExecWrapper != EnvExecWrapper || e.Disable != EnvDisable {
+		t.Fatalf("WithDefaults: %+v", e)
+	}
+}
+
+func TestEnvVarNamesAll(t *testing.T) {
+	e := EnvVarNames{Remove: []string{"ARMO_API_KEY"}}.WithDefaults()
+	want := []string{EnvExecWrapper, EnvChainedWrapper, EnvCustomerGUID, EnvAPIURL,
+		EnvAPIKeyRef, EnvHTTPSProxy, EnvDisable, "ARMO_API_KEY"}
+	if got := e.All(); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("All = %v, want %v", got, want)
+	}
+	if got := (EnvVarNames{APIURL: "X"}).All(); len(got) != 1 || got[0] != "X" {
+		t.Fatalf("All without defaults = %v", got)
+	}
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

@@ -39,14 +39,7 @@
       ],
       "contract": {
         "wrapperPath": "/opt/armo/wrapper",
-        "env": {
-          "execWrapper": "AWS_LAMBDA_EXEC_WRAPPER",
-          "chainedWrapper": "ARMO_CHAINED_WRAPPER",
-          "customerGuid": "ARMO_CUSTOMER_GUID",
-          "apiUrl": "ARMO_API_URL",
-          "apiKeyRef": "ARMO_API_KEY_REF",
-          "disable": "ARMO_DISABLE"
-        },
+        "env": {},
         "supported": {
           "runtimes": ["python3.12"],
           "architectures": ["x86_64"],

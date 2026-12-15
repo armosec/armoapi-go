@@ -67,11 +67,20 @@ Served per customer, so a release can go to a canary ring first.
   release's `contract.env.disable` variable to `"true"`.
 - `contract` carries the wrapper path, the env var names by role (exec
   wrapper, chained wrapper, customer GUID, API URL, API key secret ARN,
-  disable, plus `remove` for names older releases used) and the
+  HTTPS proxy, disable, plus `remove` for names older releases used) and the
   supported-function rules (runtimes, architectures, package types, minimum
   memory and timeout, layer, size and env size limits). Agent-side changes
   ship as a new release in the manifest, not as an attacher release.
 - `minAttacherVersion`: an older attacher changes no function.
+
+Default env var names are exported constants (`EnvExecWrapper` =
+`AWS_LAMBDA_EXEC_WRAPPER`, `EnvChainedWrapper` = `ARMO_CHAINED_WRAPPER`,
+`EnvCustomerGUID`, `EnvAPIURL`, `EnvAPIKeyRef` = `ARMO_API_KEY_REF`,
+`EnvHTTPSProxy`, `EnvDisable` = `ARMO_DISABLE`) and `DefaultWrapperPath` =
+`/opt/armo/wrapper`. `DefaultEnvVarNames` builds the full set. A release's
+`contract.env` is the per-release source: a role it names wins, and
+`EnvVarNames.WithDefaults` fills the roles it leaves empty, so `env: {}`
+means "all defaults". `EnvVarNames.All` lists what detach removes.
 
 `Manifest.Validate` is for both sides: cadashboardbe must not serve an invalid
 manifest, and the attacher keeps its cached manifest when a fetched one is

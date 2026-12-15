@@ -82,24 +82,89 @@ type Contract struct {
 	Supported   Supported   `json:"supported"`
 }
 
+// Default names of the env vars the attacher sets on a function (connect-flow
+// §7.1). A release's Contract.Env wins where it names a role; these fill the
+// roles it leaves empty (EnvVarNames.WithDefaults).
+const (
+	EnvExecWrapper    = "AWS_LAMBDA_EXEC_WRAPPER"
+	EnvChainedWrapper = "ARMO_CHAINED_WRAPPER"
+	EnvCustomerGUID   = "ARMO_CUSTOMER_GUID"
+	EnvAPIURL         = "ARMO_API_URL"
+	EnvAPIKeyRef      = "ARMO_API_KEY_REF"
+	EnvHTTPSProxy     = "ARMO_HTTPS_PROXY"
+	EnvDisable        = "ARMO_DISABLE"
+
+	// DefaultWrapperPath is the exec wrapper the ARMO layer ships.
+	DefaultWrapperPath = "/opt/armo/wrapper"
+)
+
 // EnvVarNames names the env vars the attacher sets. Each field is a role; the
-// attacher knows the value for each role. Detach removes every name here and
-// in Remove, and restores a chained wrapper.
+// attacher knows the value for each role. An empty role takes its default
+// (WithDefaults). Detach removes every name in All, and restores a chained
+// wrapper.
 type EnvVarNames struct {
-	// ExecWrapper is set to WrapperPath (AWS_LAMBDA_EXEC_WRAPPER).
-	ExecWrapper string `json:"execWrapper"`
-	// ChainedWrapper (ARMO_CHAINED_WRAPPER) holds the function's previous exec
-	// wrapper, when there was one; the ARMO wrapper calls it.
-	ChainedWrapper string `json:"chainedWrapper"`
-	CustomerGUID   string `json:"customerGuid"`
-	APIURL         string `json:"apiUrl"`
+	// ExecWrapper is set to WrapperPath.
+	ExecWrapper string `json:"execWrapper,omitempty"`
+	// ChainedWrapper holds the function's previous exec wrapper, when there
+	// was one; the ARMO wrapper calls it.
+	ChainedWrapper string `json:"chainedWrapper,omitempty"`
+	CustomerGUID   string `json:"customerGuid,omitempty"`
+	APIURL         string `json:"apiUrl,omitempty"`
 	// APIKeyRef is set to the ARN of the stack's secret in the function's
 	// region, never to the key itself.
-	APIKeyRef string `json:"apiKeyRef"`
+	APIKeyRef string `json:"apiKeyRef,omitempty"`
+	// HTTPSProxy is set only when the stack is configured with a proxy.
+	HTTPSProxy string `json:"httpsProxy,omitempty"`
 	// Disable is set to "true" while Manifest.Disable is on.
-	Disable string `json:"disable"`
+	Disable string `json:"disable,omitempty"`
 	// Remove lists names earlier releases set that this one no longer uses.
 	Remove []string `json:"remove,omitempty"`
+}
+
+// DefaultEnvVarNames returns every role with its default name.
+func DefaultEnvVarNames() EnvVarNames {
+	return EnvVarNames{
+		ExecWrapper:    EnvExecWrapper,
+		ChainedWrapper: EnvChainedWrapper,
+		CustomerGUID:   EnvCustomerGUID,
+		APIURL:         EnvAPIURL,
+		APIKeyRef:      EnvAPIKeyRef,
+		HTTPSProxy:     EnvHTTPSProxy,
+		Disable:        EnvDisable,
+	}
+}
+
+// WithDefaults returns e with every empty role set to its default name. The
+// names e sets win.
+func (e EnvVarNames) WithDefaults() EnvVarNames {
+	d := DefaultEnvVarNames()
+	for _, p := range []struct{ got, def *string }{
+		{&e.ExecWrapper, &d.ExecWrapper},
+		{&e.ChainedWrapper, &d.ChainedWrapper},
+		{&e.CustomerGUID, &d.CustomerGUID},
+		{&e.APIURL, &d.APIURL},
+		{&e.APIKeyRef, &d.APIKeyRef},
+		{&e.HTTPSProxy, &d.HTTPSProxy},
+		{&e.Disable, &d.Disable},
+	} {
+		if *p.got == "" {
+			*p.got = *p.def
+		}
+	}
+	return e
+}
+
+// All returns every name detach removes: each non-empty role, then Remove.
+// Call it on WithDefaults() to include the defaults.
+func (e EnvVarNames) All() []string {
+	var out []string
+	for _, n := range []string{e.ExecWrapper, e.ChainedWrapper, e.CustomerGUID,
+		e.APIURL, e.APIKeyRef, e.HTTPSProxy, e.Disable} {
+		if n != "" {
+			out = append(out, n)
+		}
+	}
+	return append(out, e.Remove...)
 }
 
 // Supported says which functions can take the release. A function that fails
@@ -246,15 +311,16 @@ func (r *Release) validate() error {
 	if c.WrapperPath == "" {
 		errs = append(errs, errors.New("contract.wrapperPath is required"))
 	}
-	e := c.Env
-	for name, v := range map[string]string{
-		"execWrapper": e.ExecWrapper, "chainedWrapper": e.ChainedWrapper,
-		"customerGuid": e.CustomerGUID, "apiUrl": e.APIURL,
-		"apiKeyRef": e.APIKeyRef, "disable": e.Disable,
-	} {
-		if v == "" {
-			errs = append(errs, fmt.Errorf("contract.env.%s is required", name))
+	// Env roles are optional: an empty one takes its default. Two roles must
+	// not share a name, or detach and attach would fight over it.
+	seenEnv := map[string]bool{}
+	e := c.Env.WithDefaults()
+	for _, n := range []string{e.ExecWrapper, e.ChainedWrapper, e.CustomerGUID,
+		e.APIURL, e.APIKeyRef, e.HTTPSProxy, e.Disable} {
+		if seenEnv[n] {
+			errs = append(errs, fmt.Errorf("contract.env: %s is used by two roles", n))
 		}
+		seenEnv[n] = true
 	}
 	s := c.Supported
 	if len(s.Runtimes) == 0 || len(s.Architectures) == 0 || len(s.PackageTypes) == 0 {
