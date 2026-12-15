@@ -23,9 +23,9 @@ the existing `customerGUID` query parameter and `X-API-KEY` header.
 
 The agent heartbeat is a separate endpoint (SUB-10661) and not in this package.
 
-Design: `projects/epics/lambda-runtime-detection/connect-flow.md` §6.1 and the
-OpenAPI sketch `lambda-attacher-api.openapi.yaml` next to it, in
-shared-designs-and-docs.
+Design: `projects/epics/lambda-runtime-detection/connect-flow.md` §6.1 in
+shared-designs-and-docs, with example payloads. This package is the spec;
+there is no separate OpenAPI file.
 
 ## Attacher report
 

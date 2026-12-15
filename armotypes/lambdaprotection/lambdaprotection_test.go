@@ -9,7 +9,7 @@ import (
 )
 
 // decodeStrict decodes a fixture and fails on any field the types don't know,
-// so the examples (also used by the OpenAPI sketch) can't drift from the types.
+// so the examples (also quoted in connect-flow.md §6.1) can't drift from the types.
 func decodeStrict(t *testing.T, path string, v any) []byte {
 	t.Helper()
 	raw, err := os.ReadFile(path)
