@@ -88,8 +88,8 @@ type Contract struct {
 type EnvVarNames struct {
 	// ExecWrapper is set to WrapperPath (AWS_LAMBDA_EXEC_WRAPPER).
 	ExecWrapper string `json:"execWrapper"`
-	// ChainedWrapper holds the function's previous exec wrapper, when there
-	// was one; the ARMO wrapper calls it.
+	// ChainedWrapper (ARMO_CHAINED_WRAPPER) holds the function's previous exec
+	// wrapper, when there was one; the ARMO wrapper calls it.
 	ChainedWrapper string `json:"chainedWrapper"`
 	CustomerGUID   string `json:"customerGuid"`
 	APIURL         string `json:"apiUrl"`
