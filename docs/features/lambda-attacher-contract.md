@@ -1,0 +1,89 @@
+---
+type: feature
+status: active
+owner: "@armosec/backend"
+scope: repo
+related_code:
+  - armotypes/lambdaprotection/report.go
+  - armotypes/lambdaprotection/manifest.go
+---
+
+# Lambda attacher contract (`armotypes/lambdaprotection`)
+
+The wire types between the Lambda attacher, which runs in the customer's AWS
+account as part of the CADR stack, and ARMO. Phase 1 of Lambda runtime
+detection (epic SUB-10640, contract in SUB-10642). Both endpoints sit behind
+careportsreceiver, so the customer's account talks to one ARMO endpoint with
+the existing `customerGUID` query parameter and `X-API-KEY` header.
+
+| Endpoint | Body | Producer → consumer |
+|---|---|---|
+| `POST /cloud/v1/lambda/attacher/report` | `AttacherReport` | attacher → careportsreceiver → backend storage (SUB-10654) |
+| `GET /cloud/v1/lambda/manifest` | `Manifest` | cadashboardbe → careportsreceiver → attacher |
+
+The agent heartbeat is a separate endpoint (SUB-10661) and not in this package.
+
+Design: `projects/epics/lambda-runtime-detection/connect-flow.md` §6.1 and the
+OpenAPI sketch `lambda-attacher-api.openapi.yaml` next to it, in
+shared-designs-and-docs.
+
+## Attacher report
+
+One run (`runId`) sends one or more batches. The header repeats on every batch;
+`batch.index` counts from 0 and `batch.last` marks the final one, because a
+checkpointed full pass does not know its batch count in advance.
+
+- `runType`: `full` (every function in every region; once every batch has
+  arrived, functions it did not name are gone, except in regions whose
+  `regions[].error` is set), `check` (periodic, updates only what it names),
+  `event` (one EventBridge event).
+- `regions[]`: per-region counts, on the last batch of a `full` or `check` run.
+- `functions[]`: one row per function, `$LATEST` only, keyed by the
+  unqualified ARN. ARN, name, region, runtime, architecture, memory, package
+  type, tags, status. Never env var values.
+
+`AttachStatus` is the inventory status column. There is no failed state:
+
+| Status | Needs |
+|---|---|
+| `not_tagged` | nothing; the inventory shows the Add button |
+| `pending` | optional `Reason`: `in_progress`, `layer_not_available`, `attach_error`, `detach_error` |
+| `protected` | `layerArn`; `agentVersion` from the manifest; `disabled` while the kill switch is on |
+| `not_supported` | a skip `Reason` (connect-flow §3.3): `unsupported_runtime`, `container_image`, `low_memory`, … |
+
+`AttacherReport.Validate` and `FunctionReport.Validate` enforce this table.
+
+## Manifest
+
+Served per customer, so a release can go to a canary ring first.
+
+- `releases[]` is the agent-to-layer version map: each agent release with its
+  layer version ARN per region and architecture (version numbers differ per
+  region) and its `contract`.
+- `desiredAgentVersion` is the release tagged functions should carry. Rollback
+  points it at an older release and sets `rollback`, which skips the
+  per-account upgrade rate limit.
+- `disable` is the kill switch: the layer stays and the attacher sets the
+  release's `contract.env.disable` variable to `"true"`.
+- `contract` carries the wrapper path, the env var names by role (exec
+  wrapper, chained wrapper, customer GUID, API URL, API key secret ARN,
+  disable, plus `remove` for names older releases used) and the
+  supported-function rules (runtimes, architectures, package types, minimum
+  memory and timeout, layer, size and env size limits). Agent-side changes
+  ship as a new release in the manifest, not as an attacher release.
+- `minAttacherVersion`: an older attacher changes no function.
+
+`Manifest.Validate` is for both sides: cadashboardbe must not serve an invalid
+manifest, and the attacher keeps its cached manifest when a fetched one is
+invalid. Lookups: `Desired`, `Release`, `ReleaseForLayerARN` (which agent a
+function carries), `IsArmoLayer` (ours, any version), `Release.Layer`.
+
+## Compatibility
+
+`reportVersion` and `manifestVersion` start at 1. Adding optional fields is
+compatible; renaming or removing one, or changing a status or reason code, is
+not: the UI and the inventory query match on the codes.
+
+The examples in `armotypes/lambdaprotection/testdata` are decoded with unknown
+fields disallowed and round-tripped in the tests, so they always match the
+types.

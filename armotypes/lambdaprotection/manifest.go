@@ -1,0 +1,267 @@
+package lambdaprotection
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// CurrentManifestVersion is the Manifest.ManifestVersion this package writes.
+const CurrentManifestVersion = 1
+
+// Architectures, as Lambda names them.
+const (
+	ArchX86_64 = "x86_64"
+	ArchARM64  = "arm64"
+)
+
+// Manifest is the layer manifest (GET
+// /cloud/v1/lambda/manifest?customerGUID=<guid>, X-API-KEY header), served
+// per customer by cadashboardbe through careportsreceiver. The attacher reads
+// it at the start of every run and caches it.
+//
+// The attacher converges every tagged function to the desired release. Older
+// releases stay listed so the attacher can recognise them on functions (and
+// report their agent version) and remove their env vars.
+type Manifest struct {
+	ManifestVersion int `json:"manifestVersion"`
+	// Revision changes whenever the content changes; the attacher echoes it
+	// in AttacherReport.ManifestRevision.
+	Revision string `json:"revision"`
+	// DesiredAgentVersion names the release in Releases that tagged functions
+	// should carry.
+	DesiredAgentVersion string `json:"desiredAgentVersion"`
+	// Rollback is true when the desired release is older than the newest one.
+	// The attacher then downgrades functions on newer releases without the
+	// per-account upgrade rate limit.
+	Rollback bool `json:"rollback,omitempty"`
+	// Disable is the kill switch: the attacher keeps the layer on protected
+	// functions and sets the release's Env.Disable variable to "true", so the
+	// wrapper starts the runtime without the agent. Clearing it removes the
+	// variable again.
+	Disable bool `json:"disable,omitempty"`
+	// MinAttacherVersion, when set, is the oldest attacher release that
+	// understands this manifest. An older attacher changes no function and
+	// keeps reporting.
+	MinAttacherVersion string `json:"minAttacherVersion,omitempty"`
+	// Releases is the agent-to-layer version map: every release the attacher
+	// may install or find on a function.
+	Releases []Release `json:"releases"`
+}
+
+// Release is one agent release: its layer in each region and architecture,
+// and the contract the attacher writes for it.
+type Release struct {
+	// AgentVersion is the agent's semver; also in the layer's description.
+	AgentVersion string `json:"agentVersion"`
+	// Layers has one entry per region and architecture the release was
+	// published to. Layer version numbers are per region and never assumed
+	// to match.
+	Layers   []LayerVersion `json:"layers"`
+	Contract Contract       `json:"contract"`
+}
+
+// LayerVersion is one published layer version.
+type LayerVersion struct {
+	Region       string `json:"region"`
+	Architecture string `json:"architecture"`
+	// LayerARN is the full layer version ARN, with its version number.
+	LayerARN string `json:"layerArn"`
+	// UnzippedSizeBytes counts against Lambda's 250 MB unzipped limit.
+	UnzippedSizeBytes int64 `json:"unzippedSizeBytes"`
+}
+
+// Contract is what the attacher writes onto a function for a release, and
+// which functions can take it. It comes with the release so agent-side
+// changes need no attacher release.
+type Contract struct {
+	// WrapperPath is the exec wrapper the layer ships (e.g. /opt/armo/wrapper);
+	// the attacher sets Env.ExecWrapper to it.
+	WrapperPath string      `json:"wrapperPath"`
+	Env         EnvVarNames `json:"env"`
+	Supported   Supported   `json:"supported"`
+}
+
+// EnvVarNames names the env vars the attacher sets. Each field is a role; the
+// attacher knows the value for each role. Detach removes every name here and
+// in Remove, and restores a chained wrapper.
+type EnvVarNames struct {
+	// ExecWrapper is set to WrapperPath (AWS_LAMBDA_EXEC_WRAPPER).
+	ExecWrapper string `json:"execWrapper"`
+	// ChainedWrapper holds the function's previous exec wrapper, when there
+	// was one; the ARMO wrapper calls it.
+	ChainedWrapper string `json:"chainedWrapper"`
+	CustomerGUID   string `json:"customerGuid"`
+	APIURL         string `json:"apiUrl"`
+	// APIKeyRef is set to the ARN of the stack's secret in the function's
+	// region, never to the key itself.
+	APIKeyRef string `json:"apiKeyRef"`
+	// Disable is set to "true" while Manifest.Disable is on.
+	Disable string `json:"disable"`
+	// Remove lists names earlier releases set that this one no longer uses.
+	Remove []string `json:"remove,omitempty"`
+}
+
+// Supported says which functions can take the release. A function that fails
+// a rule is reported not_supported with the matching Reason.
+type Supported struct {
+	// Runtimes are exact Lambda runtime IDs (e.g. "nodejs22.x", "python3.12").
+	Runtimes      []string `json:"runtimes"`
+	Architectures []string `json:"architectures"`
+	// PackageTypes is "Zip" in phase 1.
+	PackageTypes []string `json:"packageTypes"`
+	// MinMemoryMB: functions with less memory are skipped (low_memory).
+	MinMemoryMB int32 `json:"minMemoryMB"`
+	// MinTimeoutSeconds: functions with a shorter timeout are skipped
+	// (low_timeout); 0 means no rule.
+	MinTimeoutSeconds int32 `json:"minTimeoutSeconds,omitempty"`
+	// MaxLayers is Lambda's layer limit, counting ours (layer_limit).
+	MaxLayers int `json:"maxLayers"`
+	// MaxUnzippedSizeBytes is the limit on the function's code plus all
+	// layers, ours included (size_limit).
+	MaxUnzippedSizeBytes int64 `json:"maxUnzippedSizeBytes"`
+	// MaxEnvBytes is the limit on the env vars after ours are added
+	// (env_size_limit).
+	MaxEnvBytes int `json:"maxEnvBytes"`
+}
+
+// Release returns the release with the given agent version.
+func (m *Manifest) Release(agentVersion string) (*Release, bool) {
+	for i := range m.Releases {
+		if m.Releases[i].AgentVersion == agentVersion {
+			return &m.Releases[i], true
+		}
+	}
+	return nil, false
+}
+
+// Desired returns the release named by DesiredAgentVersion.
+func (m *Manifest) Desired() (*Release, bool) {
+	return m.Release(m.DesiredAgentVersion)
+}
+
+// ReleaseForLayerARN returns the release that published the layer version
+// ARN, so the attacher can report which agent a function carries.
+func (m *Manifest) ReleaseForLayerARN(layerARN string) (*Release, bool) {
+	for i := range m.Releases {
+		for _, l := range m.Releases[i].Layers {
+			if l.LayerARN == layerARN {
+				return &m.Releases[i], true
+			}
+		}
+	}
+	return nil, false
+}
+
+// IsArmoLayer reports whether the layer version ARN is one of ARMO's: it has
+// the name of a layer in the manifest, whatever its version number.
+func (m *Manifest) IsArmoLayer(layerARN string) bool {
+	name := layerName(layerARN)
+	if name == "" {
+		return false
+	}
+	for _, r := range m.Releases {
+		for _, l := range r.Layers {
+			if layerName(l.LayerARN) == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// layerName strips the version from a layer version ARN
+// (arn:aws:lambda:<region>:<account>:layer:<name>:<version>).
+func layerName(layerARN string) string {
+	parts := strings.Split(layerARN, ":")
+	if len(parts) != 8 || parts[5] != "layer" {
+		return ""
+	}
+	return strings.Join(parts[:7], ":")
+}
+
+// Layer returns the release's layer for a region and architecture.
+func (r *Release) Layer(region, architecture string) (LayerVersion, bool) {
+	for _, l := range r.Layers {
+		if l.Region == region && l.Architecture == architecture {
+			return l, true
+		}
+	}
+	return LayerVersion{}, false
+}
+
+// Validate checks what cadashboardbe must not serve and the attacher must not
+// apply. An attacher that gets an invalid manifest keeps its cached one.
+func (m *Manifest) Validate() error {
+	var errs []error
+	if m.ManifestVersion < 1 {
+		errs = append(errs, errors.New("manifestVersion is required"))
+	}
+	if m.Revision == "" {
+		errs = append(errs, errors.New("revision is required"))
+	}
+	seen := map[string]bool{}
+	for i := range m.Releases {
+		r := &m.Releases[i]
+		if seen[r.AgentVersion] {
+			errs = append(errs, fmt.Errorf("releases[%d]: duplicate agentVersion %q", i, r.AgentVersion))
+		}
+		seen[r.AgentVersion] = true
+		if err := r.validate(); err != nil {
+			errs = append(errs, fmt.Errorf("releases[%d]: %w", i, err))
+		}
+	}
+	if _, ok := m.Desired(); !ok {
+		errs = append(errs, fmt.Errorf("desiredAgentVersion %q is not in releases", m.DesiredAgentVersion))
+	}
+	return errors.Join(errs...)
+}
+
+func (r *Release) validate() error {
+	var errs []error
+	if r.AgentVersion == "" {
+		errs = append(errs, errors.New("agentVersion is required"))
+	}
+	if len(r.Layers) == 0 {
+		errs = append(errs, errors.New("layers is empty"))
+	}
+	seen := map[string]bool{}
+	for i, l := range r.Layers {
+		key := l.Region + "/" + l.Architecture
+		if seen[key] {
+			errs = append(errs, fmt.Errorf("layers[%d]: duplicate %s", i, key))
+		}
+		seen[key] = true
+		if l.Region == "" || l.LayerARN == "" {
+			errs = append(errs, fmt.Errorf("layers[%d]: region and layerArn are required", i))
+		}
+		if l.Architecture != ArchX86_64 && l.Architecture != ArchARM64 {
+			errs = append(errs, fmt.Errorf("layers[%d]: unknown architecture %q", i, l.Architecture))
+		}
+		if layerName(l.LayerARN) == "" && l.LayerARN != "" {
+			errs = append(errs, fmt.Errorf("layers[%d]: %q is not a layer version ARN", i, l.LayerARN))
+		}
+	}
+	c := r.Contract
+	if c.WrapperPath == "" {
+		errs = append(errs, errors.New("contract.wrapperPath is required"))
+	}
+	e := c.Env
+	for name, v := range map[string]string{
+		"execWrapper": e.ExecWrapper, "chainedWrapper": e.ChainedWrapper,
+		"customerGuid": e.CustomerGUID, "apiUrl": e.APIURL,
+		"apiKeyRef": e.APIKeyRef, "disable": e.Disable,
+	} {
+		if v == "" {
+			errs = append(errs, fmt.Errorf("contract.env.%s is required", name))
+		}
+	}
+	s := c.Supported
+	if len(s.Runtimes) == 0 || len(s.Architectures) == 0 || len(s.PackageTypes) == 0 {
+		errs = append(errs, errors.New("contract.supported needs runtimes, architectures and packageTypes"))
+	}
+	if s.MaxLayers <= 0 || s.MaxUnzippedSizeBytes <= 0 || s.MaxEnvBytes <= 0 {
+		errs = append(errs, errors.New("contract.supported needs maxLayers, maxUnzippedSizeBytes and maxEnvBytes"))
+	}
+	return errors.Join(errs...)
+}

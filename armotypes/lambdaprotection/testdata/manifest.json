@@ -1,0 +1,62 @@
+{
+  "manifestVersion": 1,
+  "revision": "r42",
+  "desiredAgentVersion": "0.4.1",
+  "releases": [
+    {
+      "agentVersion": "0.4.1",
+      "layers": [
+        {"region": "us-east-1", "architecture": "x86_64", "layerArn": "arn:aws:lambda:us-east-1:999999999999:layer:armo-lambda-agent-x86_64:9", "unzippedSizeBytes": 31457280},
+        {"region": "us-east-1", "architecture": "arm64", "layerArn": "arn:aws:lambda:us-east-1:999999999999:layer:armo-lambda-agent-arm64:7", "unzippedSizeBytes": 29360128},
+        {"region": "eu-west-1", "architecture": "x86_64", "layerArn": "arn:aws:lambda:eu-west-1:999999999999:layer:armo-lambda-agent-x86_64:4", "unzippedSizeBytes": 31457280}
+      ],
+      "contract": {
+        "wrapperPath": "/opt/armo/wrapper",
+        "env": {
+          "execWrapper": "AWS_LAMBDA_EXEC_WRAPPER",
+          "chainedWrapper": "ARMO_CHAINED_EXEC_WRAPPER",
+          "customerGuid": "ARMO_CUSTOMER_GUID",
+          "apiUrl": "ARMO_API_URL",
+          "apiKeyRef": "ARMO_API_KEY_REF",
+          "disable": "ARMO_DISABLE",
+          "remove": ["ARMO_API_KEY"]
+        },
+        "supported": {
+          "runtimes": ["nodejs20.x", "nodejs22.x", "python3.11", "python3.12", "python3.13"],
+          "architectures": ["x86_64", "arm64"],
+          "packageTypes": ["Zip"],
+          "minMemoryMB": 129,
+          "maxLayers": 5,
+          "maxUnzippedSizeBytes": 262144000,
+          "maxEnvBytes": 4096
+        }
+      }
+    },
+    {
+      "agentVersion": "0.4.0",
+      "layers": [
+        {"region": "us-east-1", "architecture": "x86_64", "layerArn": "arn:aws:lambda:us-east-1:999999999999:layer:armo-lambda-agent-x86_64:8", "unzippedSizeBytes": 30408704}
+      ],
+      "contract": {
+        "wrapperPath": "/opt/armo/wrapper",
+        "env": {
+          "execWrapper": "AWS_LAMBDA_EXEC_WRAPPER",
+          "chainedWrapper": "ARMO_CHAINED_EXEC_WRAPPER",
+          "customerGuid": "ARMO_CUSTOMER_GUID",
+          "apiUrl": "ARMO_API_URL",
+          "apiKeyRef": "ARMO_API_KEY_REF",
+          "disable": "ARMO_DISABLE"
+        },
+        "supported": {
+          "runtimes": ["python3.12"],
+          "architectures": ["x86_64"],
+          "packageTypes": ["Zip"],
+          "minMemoryMB": 129,
+          "maxLayers": 5,
+          "maxUnzippedSizeBytes": 262144000,
+          "maxEnvBytes": 4096
+        }
+      }
+    }
+  ]
+}

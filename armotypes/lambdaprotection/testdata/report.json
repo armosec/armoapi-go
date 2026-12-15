@@ -1,0 +1,58 @@
+{
+  "reportVersion": 1,
+  "messageId": "6f1c2a8e-3b7d-4e0a-9c55-0d1e2f3a4b5c",
+  "runId": "b7e0c1d2-8a9f-4c3e-a1b2-c3d4e5f60718",
+  "runType": "full",
+  "batch": {"index": 2, "last": true},
+  "attacherVersion": "1.0.0",
+  "awsAccountId": "123456789012",
+  "homeRegion": "us-east-1",
+  "startedAt": "2026-12-15T10:00:00Z",
+  "manifestRevision": "r42",
+  "regions": [
+    {"region": "us-east-1", "counts": {"total": 3, "notTagged": 1, "pending": 0, "protected": 1, "notSupported": 1}},
+    {"region": "eu-west-1", "error": "AccessDenied: lambda:ListFunctions", "counts": {"total": 0, "notTagged": 0, "pending": 0, "protected": 0, "notSupported": 0}}
+  ],
+  "functions": [
+    {
+      "arn": "arn:aws:lambda:us-east-1:123456789012:function:orders-api",
+      "name": "orders-api",
+      "region": "us-east-1",
+      "runtime": "python3.12",
+      "architecture": "arm64",
+      "memoryMB": 1024,
+      "packageType": "Zip",
+      "tags": {"armo:lambda-agent": "on", "team": "orders"},
+      "status": "protected",
+      "layerArn": "arn:aws:lambda:us-east-1:999999999999:layer:armo-lambda-agent-arm64:7",
+      "agentVersion": "0.4.1",
+      "lastModified": "2026-12-14T08:30:00Z",
+      "observedAt": "2026-12-15T10:01:12Z"
+    },
+    {
+      "arn": "arn:aws:lambda:us-east-1:123456789012:function:thumbnailer",
+      "name": "thumbnailer",
+      "region": "us-east-1",
+      "runtime": "nodejs22.x",
+      "architecture": "x86_64",
+      "memoryMB": 128,
+      "packageType": "Zip",
+      "tags": {"armo:lambda-agent": "on"},
+      "status": "not_supported",
+      "reason": "low_memory",
+      "message": "memory 128 MB is below the 129 MB minimum",
+      "observedAt": "2026-12-15T10:01:13Z"
+    },
+    {
+      "arn": "arn:aws:lambda:us-east-1:123456789012:function:cron-cleanup",
+      "name": "cron-cleanup",
+      "region": "us-east-1",
+      "runtime": "python3.11",
+      "architecture": "x86_64",
+      "memoryMB": 512,
+      "packageType": "Zip",
+      "status": "not_tagged",
+      "observedAt": "2026-12-15T10:01:13Z"
+    }
+  ]
+}
