@@ -114,12 +114,16 @@ type EnvVarNames struct {
 	// APIURL is the event-receiver (careportsreceiver) base URL.
 	APIURL string `json:"apiUrl,omitempty"`
 	// StorageURL is the storage gRPC endpoint the agent uploads and fetches
-	// profiles from.
+	// profiles from, in the form service discovery returns:
+	// grpcs://<host>:443 (e.g. grpcs://storage.armosec.io:443). The agent
+	// passes it as is.
 	StorageURL string `json:"storageUrl,omitempty"`
 	// APIKeyRef is set to the ARN of the stack's secret in the function's
 	// region, never to the key itself.
 	APIKeyRef string `json:"apiKeyRef,omitempty"`
-	// HTTPSProxy is set only when the stack is configured with a proxy.
+	// HTTPSProxy is set only when the stack is configured with a proxy. The
+	// agent then sends every outgoing call through it (ARMO and Secrets
+	// Manager), respecting NO_PROXY.
 	HTTPSProxy string `json:"httpsProxy,omitempty"`
 	// Disable is set to "true" while Manifest.Disable is on.
 	Disable string `json:"disable,omitempty"`

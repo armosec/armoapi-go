@@ -84,8 +84,8 @@ Served per customer, so a release can go to a canary ring first.
 - `disable` is the kill switch: the layer stays and the attacher sets the
   release's `contract.env.disable` variable to `"true"`.
 - `contract` carries the wrapper path, the env var names by role (exec
-  wrapper, chained wrapper, customer GUID, API URL, storage URL, function
-  ARN, API key secret ARN, HTTPS proxy, disable, shim debug, plus `remove`
+  wrapper, chained wrapper, customer GUID, API URL, storage URL, API key
+  secret ARN, HTTPS proxy, disable, shim debug, plus `remove`
   for names older releases used) and the supported-function rules (runtimes,
   architectures, package types, minimum timeout, layer, size and env size
   limits; no memory floor in phase 1). Agent-side changes
@@ -94,7 +94,7 @@ Served per customer, so a release can go to a canary ring first.
 
 Default env var names are exported constants (`EnvExecWrapper` =
 `AWS_LAMBDA_EXEC_WRAPPER`, `EnvChainedWrapper` = `ARMO_CHAINED_WRAPPER`,
-`EnvCustomerGUID`, `EnvAPIURL`, `EnvStorageURL` = `ARMO_STORAGE_URL`,
+`EnvCustomerGUID`, `EnvAPIURL`, `EnvStorageURL` = `ARMO_STORAGE_URL` (value in the service discovery form `grpcs://<host>:443`),
 `EnvAPIKeyRef` = `ARMO_API_KEY_REF`,
 `EnvHTTPSProxy`, `EnvDisable` = `ARMO_DISABLE`, `EnvShimDebug` =
 `ARMO_SHIM_DEBUG`) and `DefaultWrapperPath` =
