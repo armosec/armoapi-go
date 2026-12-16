@@ -68,6 +68,12 @@ checkpointed full pass does not know its batch count in advance.
 | `not_supported` | a skip `Reason` (connect-flow §3.3): `unsupported_runtime`, `container_image`, `layer_limit`, … |
 
 `AttacherReport.Validate` and `FunctionReport.Validate` enforce this table.
+They also check that each `arn` is an unqualified function ARN (no version
+or alias: rows are `$LATEST` only) in the row's `region` and the report's
+`awsAccountId`, and that `startedAt` and each row's `observedAt` are set,
+since the backend's gone sweep and stale-row guard compare them.
+`unsupported_architecture` and `low_timeout` come from the manifest's
+`architectures` and `minTimeoutSeconds` rules.
 `low_memory` stays reserved: phase 1 has no memory floor (the agent is
 slimmed instead), so no manifest rule produces it.
 

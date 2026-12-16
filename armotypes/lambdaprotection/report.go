@@ -16,6 +16,7 @@ package lambdaprotection
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -240,9 +241,14 @@ func (r *AttacherReport) Validate() error {
 	if r.AttacherVersion == "" {
 		errs = append(errs, errors.New("attacherVersion is required"))
 	}
+	if r.StartedAt.IsZero() {
+		errs = append(errs, errors.New("startedAt is required"))
+	}
 	for i := range r.Functions {
 		if err := r.Functions[i].Validate(); err != nil {
 			errs = append(errs, fmt.Errorf("functions[%d]: %w", i, err))
+		} else if acct := strings.Split(r.Functions[i].ARN, ":")[4]; r.AWSAccountID != "" && acct != r.AWSAccountID {
+			errs = append(errs, fmt.Errorf("functions[%d]: arn is in account %s, not %s", i, acct, r.AWSAccountID))
 		}
 	}
 	return errors.Join(errs...)
@@ -253,9 +259,16 @@ func (f *FunctionReport) Validate() error {
 	var errs []error
 	if f.ARN == "" {
 		errs = append(errs, errors.New("arn is required"))
+	} else if region, ok := unqualifiedFunctionARNRegion(f.ARN); !ok {
+		errs = append(errs, fmt.Errorf("arn %q is not an unqualified Lambda function ARN ($LATEST only, no version or alias)", f.ARN))
+	} else if f.Region != "" && region != f.Region {
+		errs = append(errs, fmt.Errorf("arn is in region %s, not %s", region, f.Region))
 	}
 	if f.Region == "" {
 		errs = append(errs, errors.New("region is required"))
+	}
+	if f.ObservedAt.IsZero() {
+		errs = append(errs, errors.New("observedAt is required"))
 	}
 	switch f.Status {
 	case StatusNotTagged:
@@ -275,4 +288,16 @@ func (f *FunctionReport) Validate() error {
 		errs = append(errs, fmt.Errorf("unknown status %q", f.Status))
 	}
 	return errors.Join(errs...)
+}
+
+// unqualifiedFunctionARNRegion returns the region of an unqualified Lambda
+// function ARN (arn:<partition>:lambda:<region>:<account>:function:<name>).
+// A version or alias qualifier makes it false: rows are $LATEST only.
+func unqualifiedFunctionARNRegion(arn string) (string, bool) {
+	p := strings.Split(arn, ":")
+	if len(p) != 7 || p[0] != "arn" || p[2] != "lambda" || p[5] != "function" ||
+		p[3] == "" || p[4] == "" || p[6] == "" {
+		return "", false
+	}
+	return p[3], true
 }

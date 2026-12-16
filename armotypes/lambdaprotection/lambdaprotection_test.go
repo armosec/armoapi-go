@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // decodeStrict decodes a fixture and fails on any field the types don't know,
@@ -119,6 +120,7 @@ func validFunction() FunctionReport {
 		Region:       "us-east-1",
 		Architecture: ArchX86_64,
 		Status:       StatusNotTagged,
+		ObservedAt:   time.Date(2026, 12, 15, 10, 1, 0, 0, time.UTC),
 	}
 }
 
@@ -150,6 +152,13 @@ func TestFunctionReportValidate(t *testing.T) {
 		{"failed is not a status", func(f *FunctionReport) { f.Status = "failed" }, "unknown status"},
 		{"no arn", func(f *FunctionReport) { f.ARN = "" }, "arn is required"},
 		{"no region", func(f *FunctionReport) { f.Region = "" }, "region is required"},
+		{"qualified arn", func(f *FunctionReport) { f.ARN += ":3" }, "unqualified"},
+		{"alias arn", func(f *FunctionReport) { f.ARN += ":prod" }, "unqualified"},
+		{"not a function arn", func(f *FunctionReport) {
+			f.ARN = "arn:aws:lambda:us-east-1:123456789012:layer:l:1"
+		}, "unqualified"},
+		{"arn region differs", func(f *FunctionReport) { f.Region = "eu-west-1" }, "not eu-west-1"},
+		{"no observedAt", func(f *FunctionReport) { f.ObservedAt = time.Time{} }, "observedAt"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -169,6 +178,7 @@ func TestAttacherReportValidate(t *testing.T) {
 			RunType:         RunTypeEvent,
 			AttacherVersion: "1.0.0",
 			AWSAccountID:    "123456789012",
+			StartedAt:       time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC),
 			Functions:       []FunctionReport{validFunction()},
 		}
 	}
@@ -187,6 +197,10 @@ func TestAttacherReportValidate(t *testing.T) {
 		{"no account", func(r *AttacherReport) { r.AWSAccountID = "" }, "awsAccountId"},
 		{"no attacher version", func(r *AttacherReport) { r.AttacherVersion = "" }, "attacherVersion"},
 		{"bad row is located", func(r *AttacherReport) { r.Functions[0].ARN = "" }, "functions[0]: arn"},
+		{"no startedAt", func(r *AttacherReport) { r.StartedAt = time.Time{} }, "startedAt"},
+		{"function in another account", func(r *AttacherReport) {
+			r.Functions[0].ARN = "arn:aws:lambda:us-east-1:999999999999:function:f"
+		}, "not 123456789012"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
