@@ -3,6 +3,7 @@ package lambdaprotection
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -24,51 +25,51 @@ const (
 // releases stay listed so the attacher can recognise them on functions (and
 // report their agent version) and remove their env vars.
 type Manifest struct {
-	ManifestVersion int `json:"manifestVersion"`
+	ManifestVersion int `json:"manifestVersion" bson:"manifestVersion"`
 	// Revision changes whenever the content changes; the attacher echoes it
 	// in AttacherReport.ManifestRevision.
-	Revision string `json:"revision"`
+	Revision string `json:"revision" bson:"revision"`
 	// DesiredAgentVersion names the release in Releases that tagged functions
 	// should carry.
-	DesiredAgentVersion string `json:"desiredAgentVersion"`
+	DesiredAgentVersion string `json:"desiredAgentVersion" bson:"desiredAgentVersion"`
 	// Rollback is true when the desired release is older than the newest one.
 	// The attacher then downgrades functions on newer releases without the
 	// per-account upgrade rate limit.
-	Rollback bool `json:"rollback,omitempty"`
+	Rollback bool `json:"rollback,omitempty" bson:"rollback,omitempty"`
 	// Disable is the kill switch: the attacher keeps the layer on protected
 	// functions and sets the release's Env.Disable variable to "true", so the
 	// wrapper starts the runtime without the agent. Clearing it removes the
 	// variable again.
-	Disable bool `json:"disable,omitempty"`
+	Disable bool `json:"disable,omitempty" bson:"disable,omitempty"`
 	// MinAttacherVersion, when set, is the oldest attacher release that
 	// understands this manifest. An older attacher changes no function and
 	// keeps reporting.
-	MinAttacherVersion string `json:"minAttacherVersion,omitempty"`
+	MinAttacherVersion string `json:"minAttacherVersion,omitempty" bson:"minAttacherVersion,omitempty"`
 	// Releases is the agent-to-layer version map: every release the attacher
 	// may install or find on a function.
-	Releases []Release `json:"releases"`
+	Releases []Release `json:"releases" bson:"releases"`
 }
 
 // Release is one agent release: its layer in each region and architecture,
 // and the contract the attacher writes for it.
 type Release struct {
 	// AgentVersion is the agent's semver; also in the layer's description.
-	AgentVersion string `json:"agentVersion"`
+	AgentVersion string `json:"agentVersion" bson:"agentVersion"`
 	// Layers has one entry per region and architecture the release was
 	// published to. Layer version numbers are per region and never assumed
 	// to match.
-	Layers   []LayerVersion `json:"layers"`
-	Contract Contract       `json:"contract"`
+	Layers   []LayerVersion `json:"layers" bson:"layers"`
+	Contract Contract       `json:"contract" bson:"contract"`
 }
 
 // LayerVersion is one published layer version.
 type LayerVersion struct {
-	Region       string `json:"region"`
-	Architecture string `json:"architecture"`
+	Region       string `json:"region" bson:"region"`
+	Architecture string `json:"architecture" bson:"architecture"`
 	// LayerARN is the full layer version ARN, with its version number.
-	LayerARN string `json:"layerArn"`
+	LayerARN string `json:"layerArn" bson:"layerArn"`
 	// UnzippedSizeBytes counts against Lambda's 250 MB unzipped limit.
-	UnzippedSizeBytes int64 `json:"unzippedSizeBytes"`
+	UnzippedSizeBytes int64 `json:"unzippedSizeBytes" bson:"unzippedSizeBytes"`
 }
 
 // Contract is what the attacher writes onto a function for a release, and
@@ -77,9 +78,9 @@ type LayerVersion struct {
 type Contract struct {
 	// WrapperPath is the exec wrapper the layer ships (e.g. /opt/armo/wrapper);
 	// the attacher sets Env.ExecWrapper to it.
-	WrapperPath string      `json:"wrapperPath"`
-	Env         EnvVarNames `json:"env"`
-	Supported   Supported   `json:"supported"`
+	WrapperPath string      `json:"wrapperPath" bson:"wrapperPath"`
+	Env         EnvVarNames `json:"env" bson:"env"`
+	Supported   Supported   `json:"supported" bson:"supported"`
 }
 
 // Default names of the env vars the attacher sets on a function (connect-flow
@@ -106,32 +107,32 @@ const (
 // wrapper.
 type EnvVarNames struct {
 	// ExecWrapper is set to WrapperPath.
-	ExecWrapper string `json:"execWrapper,omitempty"`
+	ExecWrapper string `json:"execWrapper,omitempty" bson:"execWrapper,omitempty"`
 	// ChainedWrapper holds the function's previous exec wrapper, when there
 	// was one; the ARMO wrapper calls it.
-	ChainedWrapper string `json:"chainedWrapper,omitempty"`
-	CustomerGUID   string `json:"customerGuid,omitempty"`
+	ChainedWrapper string `json:"chainedWrapper,omitempty" bson:"chainedWrapper,omitempty"`
+	CustomerGUID   string `json:"customerGuid,omitempty" bson:"customerGuid,omitempty"`
 	// APIURL is the event-receiver (careportsreceiver) base URL.
-	APIURL string `json:"apiUrl,omitempty"`
+	APIURL string `json:"apiUrl,omitempty" bson:"apiUrl,omitempty"`
 	// StorageURL is the storage gRPC endpoint the agent uploads and fetches
 	// profiles from, in the form service discovery returns:
 	// grpcs://<host>:443 (e.g. grpcs://storage.armosec.io:443). The agent
 	// passes it as is.
-	StorageURL string `json:"storageUrl,omitempty"`
+	StorageURL string `json:"storageUrl,omitempty" bson:"storageUrl,omitempty"`
 	// APIKeyRef is set to the ARN of the stack's secret in the function's
 	// region, never to the key itself.
-	APIKeyRef string `json:"apiKeyRef,omitempty"`
+	APIKeyRef string `json:"apiKeyRef,omitempty" bson:"apiKeyRef,omitempty"`
 	// HTTPSProxy is set only when the stack is configured with a proxy. The
 	// agent then sends every outgoing call through it (ARMO and Secrets
 	// Manager), respecting NO_PROXY.
-	HTTPSProxy string `json:"httpsProxy,omitempty"`
+	HTTPSProxy string `json:"httpsProxy,omitempty" bson:"httpsProxy,omitempty"`
 	// Disable is set to "true" while Manifest.Disable is on.
-	Disable string `json:"disable,omitempty"`
+	Disable string `json:"disable,omitempty" bson:"disable,omitempty"`
 	// ShimDebug is set only while debugging a function; the shim then writes
 	// diagnostic lines to stderr.
-	ShimDebug string `json:"shimDebug,omitempty"`
+	ShimDebug string `json:"shimDebug,omitempty" bson:"shimDebug,omitempty"`
 	// Remove lists names earlier releases set that this one no longer uses.
-	Remove []string `json:"remove,omitempty"`
+	Remove []string `json:"remove,omitempty" bson:"remove,omitempty"`
 }
 
 // DefaultEnvVarNames returns every role with its default name.
@@ -193,21 +194,21 @@ func (e EnvVarNames) All() []string {
 // a rule is reported not_supported with the matching Reason.
 type Supported struct {
 	// Runtimes are exact Lambda runtime IDs (e.g. "nodejs22.x", "python3.12").
-	Runtimes      []string `json:"runtimes"`
-	Architectures []string `json:"architectures"`
+	Runtimes      []string `json:"runtimes" bson:"runtimes"`
+	Architectures []string `json:"architectures" bson:"architectures"`
 	// PackageTypes is "Zip" in phase 1.
-	PackageTypes []string `json:"packageTypes"`
+	PackageTypes []string `json:"packageTypes" bson:"packageTypes"`
 	// MinTimeoutSeconds: functions with a shorter timeout are skipped
 	// (low_timeout); 0 means no rule.
-	MinTimeoutSeconds int32 `json:"minTimeoutSeconds,omitempty"`
+	MinTimeoutSeconds int32 `json:"minTimeoutSeconds,omitempty" bson:"minTimeoutSeconds,omitempty"`
 	// MaxLayers is Lambda's layer limit, counting ours (layer_limit).
-	MaxLayers int `json:"maxLayers"`
+	MaxLayers int `json:"maxLayers" bson:"maxLayers"`
 	// MaxUnzippedSizeBytes is the limit on the function's code plus all
 	// layers, ours included (size_limit).
-	MaxUnzippedSizeBytes int64 `json:"maxUnzippedSizeBytes"`
+	MaxUnzippedSizeBytes int64 `json:"maxUnzippedSizeBytes" bson:"maxUnzippedSizeBytes"`
 	// MaxEnvBytes is the limit on the env vars after ours are added
 	// (env_size_limit).
-	MaxEnvBytes int `json:"maxEnvBytes"`
+	MaxEnvBytes int `json:"maxEnvBytes" bson:"maxEnvBytes"`
 }
 
 // Release returns the release with the given agent version.
@@ -256,13 +257,32 @@ func (m *Manifest) IsArmoLayer(layerARN string) bool {
 }
 
 // layerName strips the version from a layer version ARN
-// (arn:aws:lambda:<region>:<account>:layer:<name>:<version>).
+// (arn:<partition>:lambda:<region>:<account>:layer:<name>:<version>); "" when
+// it is not one.
 func layerName(layerARN string) string {
-	parts := strings.Split(layerARN, ":")
-	if len(parts) != 8 || parts[5] != "layer" {
+	parts, ok := splitLayerARN(layerARN)
+	if !ok {
 		return ""
 	}
 	return strings.Join(parts[:7], ":")
+}
+
+// splitLayerARN splits a layer version ARN into its 8 parts. Every part must
+// be set, the service must be lambda and the version a positive number.
+func splitLayerARN(layerARN string) ([]string, bool) {
+	parts := strings.Split(layerARN, ":")
+	if len(parts) != 8 || parts[0] != "arn" || parts[2] != "lambda" || parts[5] != "layer" {
+		return nil, false
+	}
+	for _, p := range parts {
+		if p == "" {
+			return nil, false
+		}
+	}
+	if v, err := strconv.Atoi(parts[7]); err != nil || v < 1 {
+		return nil, false
+	}
+	return parts, true
 }
 
 // Layer returns the release's layer for a region and architecture.
@@ -286,6 +306,9 @@ func (m *Manifest) Validate() error {
 		errs = append(errs, errors.New("revision is required"))
 	}
 	seen := map[string]bool{}
+	// A layer version ARN maps to one agent release (ReleaseForLayerARN), so
+	// it may appear in only one release.
+	layerOwner := map[string]int{}
 	for i := range m.Releases {
 		r := &m.Releases[i]
 		if seen[r.AgentVersion] {
@@ -294,6 +317,15 @@ func (m *Manifest) Validate() error {
 		seen[r.AgentVersion] = true
 		if err := r.validate(); err != nil {
 			errs = append(errs, fmt.Errorf("releases[%d]: %w", i, err))
+		}
+		for j, l := range r.Layers {
+			if l.LayerARN == "" {
+				continue
+			}
+			if k, dup := layerOwner[l.LayerARN]; dup && k != i {
+				errs = append(errs, fmt.Errorf("releases[%d].layers[%d]: layerArn %s is also in releases[%d]", i, j, l.LayerARN, k))
+			}
+			layerOwner[l.LayerARN] = i
 		}
 	}
 	if _, ok := m.Desired(); !ok {
@@ -323,8 +355,12 @@ func (r *Release) validate() error {
 		if l.Architecture != ArchX86_64 && l.Architecture != ArchARM64 {
 			errs = append(errs, fmt.Errorf("layers[%d]: unknown architecture %q", i, l.Architecture))
 		}
-		if layerName(l.LayerARN) == "" && l.LayerARN != "" {
-			errs = append(errs, fmt.Errorf("layers[%d]: %q is not a layer version ARN", i, l.LayerARN))
+		if l.LayerARN != "" {
+			if parts, ok := splitLayerARN(l.LayerARN); !ok {
+				errs = append(errs, fmt.Errorf("layers[%d]: %q is not a layer version ARN", i, l.LayerARN))
+			} else if l.Region != "" && parts[3] != l.Region {
+				errs = append(errs, fmt.Errorf("layers[%d]: layerArn is in region %s, not %s", i, parts[3], l.Region))
+			}
 		}
 	}
 	c := r.Contract

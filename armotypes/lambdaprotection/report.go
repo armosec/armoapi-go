@@ -174,6 +174,18 @@ type StatusCounts struct {
 	NotSupported int `json:"notSupported"`
 }
 
+// validate checks the counts are not negative and add up to Total: the
+// backend sweeps a region only when it stored Total rows from the run.
+func (c StatusCounts) validate() error {
+	if c.Total < 0 || c.NotTagged < 0 || c.Pending < 0 || c.Protected < 0 || c.NotSupported < 0 {
+		return errors.New("counts must not be negative")
+	}
+	if sum := c.NotTagged + c.Pending + c.Protected + c.NotSupported; sum != c.Total {
+		return fmt.Errorf("counts add up to %d, not total %d", sum, c.Total)
+	}
+	return nil
+}
+
 // FunctionReport is one function: the inventory row and its status. It names
 // $LATEST only. It never carries env var values.
 type FunctionReport struct {
@@ -240,6 +252,11 @@ func (r *AttacherReport) Validate() error {
 	}
 	if r.AttacherVersion == "" {
 		errs = append(errs, errors.New("attacherVersion is required"))
+	}
+	for i, rs := range r.Regions {
+		if err := rs.Counts.validate(); err != nil {
+			errs = append(errs, fmt.Errorf("regions[%d] (%s): %w", i, rs.Region, err))
+		}
 	}
 	if r.StartedAt.IsZero() {
 		errs = append(errs, errors.New("startedAt is required"))

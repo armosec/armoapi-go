@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -198,6 +199,15 @@ func TestAttacherReportValidate(t *testing.T) {
 		{"no attacher version", func(r *AttacherReport) { r.AttacherVersion = "" }, "attacherVersion"},
 		{"bad row is located", func(r *AttacherReport) { r.Functions[0].ARN = "" }, "functions[0]: arn"},
 		{"no startedAt", func(r *AttacherReport) { r.StartedAt = time.Time{} }, "startedAt"},
+		{"counts add up", func(r *AttacherReport) {
+			r.Regions = []RegionSummary{{Region: "us-east-1", Counts: StatusCounts{Total: 3, NotTagged: 1, Protected: 2}}}
+		}, ""},
+		{"counts don't add up", func(r *AttacherReport) {
+			r.Regions = []RegionSummary{{Region: "us-east-1", Counts: StatusCounts{Total: 0, Protected: 2}}}
+		}, "not total 0"},
+		{"negative count", func(r *AttacherReport) {
+			r.Regions = []RegionSummary{{Region: "us-east-1", Counts: StatusCounts{Total: 0, Pending: -1, Protected: 1}}}
+		}, "negative"},
 		{"function in another account", func(r *AttacherReport) {
 			r.Functions[0].ARN = "arn:aws:lambda:us-east-1:999999999999:function:f"
 		}, "not 123456789012"},
@@ -238,6 +248,18 @@ func TestManifestValidate(t *testing.T) {
 		{"not a layer arn", func(m *Manifest) {
 			m.Releases[0].Layers[0].LayerARN = "arn:aws:lambda:us-east-1:1:function:f"
 		}, "not a layer version ARN"},
+		{"malformed layer arn", func(m *Manifest) {
+			m.Releases[0].Layers[0].LayerARN = "not-an-arn:x:x:x:x:layer:name:1"
+		}, "not a layer version ARN"},
+		{"layer arn without version", func(m *Manifest) {
+			m.Releases[0].Layers[0].LayerARN = "arn:aws:lambda:us-east-1:999999999999:layer:armo:latest"
+		}, "not a layer version ARN"},
+		{"layer arn in another region", func(m *Manifest) {
+			m.Releases[0].Layers[0].Region = "eu-west-1"
+		}, "not eu-west-1"},
+		{"layer arn in two releases", func(m *Manifest) {
+			m.Releases[1].Layers[0].LayerARN = m.Releases[0].Layers[0].LayerARN
+		}, "is also in releases[0]"},
 		{"no wrapper", func(m *Manifest) { m.Releases[0].Contract.WrapperPath = "" }, "wrapperPath"},
 		{"env roles default", func(m *Manifest) { m.Releases[0].Contract.Env = EnvVarNames{} }, ""},
 		{"env role clash", func(m *Manifest) { m.Releases[0].Contract.Env.Disable = EnvAPIURL }, "used by two roles"},
@@ -319,4 +341,18 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// The manifest is stored in Mongo (config-service), so its BSON keys must be
+// the JSON keys.
+func TestManifestBSONKeysMatchJSON(t *testing.T) {
+	for _, v := range []any{Manifest{}, Release{}, LayerVersion{}, Contract{}, EnvVarNames{}, Supported{}} {
+		rt := reflect.TypeOf(v)
+		for i := 0; i < rt.NumField(); i++ {
+			f := rt.Field(i)
+			if f.Tag.Get("json") != f.Tag.Get("bson") {
+				t.Errorf("%s.%s: json %q, bson %q", rt.Name(), f.Name, f.Tag.Get("json"), f.Tag.Get("bson"))
+			}
+		}
+	}
 }

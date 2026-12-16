@@ -41,6 +41,7 @@ checkpointed full pass does not know its batch count in advance.
   `UntagResource`). An `UpdateFunctionCode` event only reports the function
   with its new `codeSha256` and `lastModified`; it never attaches or detaches.
 - `regions[]`: per-region counts, on the last batch of a `full` or `check` run.
+  `Validate` rejects negative counts and counts that don't add up to `total`.
   `counts.total` is the number of functions the run reported in that region
   across all its batches: the backend marks a region's missing functions as
   gone only when it holds that many rows from the run, so a lost batch never
@@ -111,7 +112,10 @@ means "all defaults". `EnvVarNames.All` lists what detach removes.
 
 `Manifest.Validate` is for both sides: cadashboardbe must not serve an invalid
 manifest, and the attacher keeps its cached manifest when a fetched one is
-invalid. Lookups: `Desired`, `Release`, `ReleaseForLayerARN` (which agent a
+invalid. It checks each layer ARN is a full layer version ARN in the entry's
+region, and that no layer ARN is in two releases (each maps to one agent
+release). The manifest types carry `bson` tags equal to their `json` keys,
+since config-service stores the manifest in Mongo. Lookups: `Desired`, `Release`, `ReleaseForLayerARN` (which agent a
 function carries), `IsArmoLayer` (ours, any version), `Release.Layer`.
 
 ## Compatibility
