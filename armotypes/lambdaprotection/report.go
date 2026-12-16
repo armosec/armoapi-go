@@ -164,9 +164,11 @@ type RegionSummary struct {
 
 // StatusCounts counts functions by status.
 type StatusCounts struct {
-	// Total is the number of functions the run reported in the region, across
-	// all its batches. The backend compares it with the rows it stored for the
-	// run to know every batch arrived before it marks functions as gone.
+	// Total is the number of distinct function ARNs the run reported in the
+	// region, across all its batches: a function listed twice (a resumed
+	// pass) counts once. The backend compares it with the distinct rows it
+	// stored for the run to know every batch arrived before it marks
+	// functions as gone.
 	Total        int `json:"total"`
 	NotTagged    int `json:"notTagged"`
 	Pending      int `json:"pending"`

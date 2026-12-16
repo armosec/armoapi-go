@@ -37,8 +37,11 @@ type Manifest struct {
 	// per-account upgrade rate limit.
 	Rollback bool `json:"rollback,omitempty" bson:"rollback,omitempty"`
 	// Disable is the kill switch: the attacher keeps the layer on protected
-	// functions and sets the release's Env.Disable variable to "true", so the
-	// wrapper starts the runtime without the agent. Clearing it removes the
+	// functions and sets the release's Env.Disable variable to "true".
+	// Lambda still starts the agent, which is an extension, whatever the
+	// wrapper does; with the variable set the wrapper skips the shim and the
+	// agent stays idle. Wrapper and agent use one rule: the variable being
+	// set, with any value, means disabled. Clearing Disable removes the
 	// variable again.
 	Disable bool `json:"disable,omitempty" bson:"disable,omitempty"`
 	// MinAttacherVersion, when set, is the oldest attacher release that
@@ -126,7 +129,8 @@ type EnvVarNames struct {
 	// agent then sends every outgoing call through it (ARMO and Secrets
 	// Manager), respecting NO_PROXY.
 	HTTPSProxy string `json:"httpsProxy,omitempty" bson:"httpsProxy,omitempty"`
-	// Disable is set to "true" while Manifest.Disable is on.
+	// Disable is set to "true" while Manifest.Disable is on. Wrapper and
+	// agent treat it as on when it is set, whatever its value.
 	Disable string `json:"disable,omitempty" bson:"disable,omitempty"`
 	// ShimDebug is set only while debugging a function; the shim then writes
 	// diagnostic lines to stderr.
@@ -199,7 +203,9 @@ type Supported struct {
 	// PackageTypes is "Zip" in phase 1.
 	PackageTypes []string `json:"packageTypes" bson:"packageTypes"`
 	// MinTimeoutSeconds: functions with a shorter timeout are skipped
-	// (low_timeout); 0 means no rule.
+	// (low_timeout); 0 means no rule. It is an agent number (the agent holds
+	// each invocation briefly after the response), so its value comes from
+	// the agent's overhead measurements (SUB-10663), not from this package.
 	MinTimeoutSeconds int32 `json:"minTimeoutSeconds,omitempty" bson:"minTimeoutSeconds,omitempty"`
 	// MaxLayers is Lambda's layer limit, counting ours (layer_limit).
 	MaxLayers int `json:"maxLayers" bson:"maxLayers"`

@@ -42,8 +42,9 @@ checkpointed full pass does not know its batch count in advance.
   with its new `codeSha256` and `lastModified`; it never attaches or detaches.
 - `regions[]`: per-region counts, on the last batch of a `full` or `check` run.
   `Validate` rejects negative counts and counts that don't add up to `total`.
-  `counts.total` is the number of functions the run reported in that region
-  across all its batches: the backend marks a region's missing functions as
+  `counts.total` is the number of distinct function ARNs the run reported in
+  that region across all its batches (a function listed twice after a resumed
+  pass counts once): the backend marks a region's missing functions as
   gone only when it holds that many rows from the run, so a lost batch never
   deletes anything.
 - `functions[]`: one row per function, `$LATEST` only, keyed by the
@@ -74,7 +75,8 @@ or alias: rows are `$LATEST` only) in the row's `region` and the report's
 `awsAccountId`, and that `startedAt` and each row's `observedAt` are set,
 since the backend's gone sweep and stale-row guard compare them.
 `unsupported_architecture` and `low_timeout` come from the manifest's
-`architectures` and `minTimeoutSeconds` rules.
+`architectures` and `minTimeoutSeconds` rules. The `minTimeoutSeconds` value
+is set from the agent's overhead measurements (SUB-10663).
 `low_memory` stays reserved: phase 1 has no memory floor (the agent is
 slimmed instead), so no manifest rule produces it.
 
@@ -89,7 +91,10 @@ Served per customer, so a release can go to a canary ring first.
   points it at an older release and sets `rollback`, which skips the
   per-account upgrade rate limit.
 - `disable` is the kill switch: the layer stays and the attacher sets the
-  release's `contract.env.disable` variable to `"true"`.
+  release's `contract.env.disable` variable to `"true"`. Lambda still starts
+  the agent extension; with the variable set the wrapper skips the shim and
+  the agent stays idle. Wrapper and agent both treat the variable as on when
+  it is set, whatever its value.
 - `contract` carries the wrapper path, the env var names by role (exec
   wrapper, chained wrapper, customer GUID, API URL, storage URL, API key
   secret ARN, HTTPS proxy, disable, shim debug, plus `remove`
