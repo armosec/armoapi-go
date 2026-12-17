@@ -77,6 +77,7 @@ detections:
 	require.Zero(t, raw.Lookup("detections", "1", "distinctBy").Type)
 	var fromBSON RuntimeRule
 	require.NoError(t, bson.Unmarshal(stored, &fromBSON))
+	require.Equal(t, bson.A{int64(1), int64(4294967295)}, fromBSON.Detections[1].When[2].Value)
 	want, err := json.Marshal(fromYAML.Detections)
 	require.NoError(t, err)
 	got, err := json.Marshal(fromBSON.Detections)
@@ -102,5 +103,27 @@ func TestRuntimeRuleDetectionsOmitEmpty(t *testing.T) {
 		data, err = bson.Marshal(rule)
 		require.NoError(t, err)
 		require.Zero(t, bson.Raw(data).Lookup("detections").Type)
+	}
+}
+
+func TestDetectionConditionKeepsFractionalJSONNumbers(t *testing.T) {
+	// The agent must be able to reject a fractional literal for an integer field.
+	var c DetectionCondition
+	require.NoError(t, json.Unmarshal([]byte(`{"field":"event.pid","op":"==","value":1.5}`), &c))
+	require.Equal(t, float64(1.5), c.Value)
+}
+
+func TestDetectionOmitsEmptyWhen(t *testing.T) {
+	for _, conditions := range [][]DetectionCondition{nil, {}} {
+		d := Detection{Name: "opens", When: conditions}
+		data, err := json.Marshal(d)
+		require.NoError(t, err)
+		require.NotContains(t, string(data), `"when"`)
+		data, err = yaml.Marshal(d)
+		require.NoError(t, err)
+		require.NotContains(t, string(data), "when:")
+		data, err = bson.Marshal(d)
+		require.NoError(t, err)
+		require.Zero(t, bson.Raw(data).Lookup("when").Type)
 	}
 }
