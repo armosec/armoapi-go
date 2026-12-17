@@ -5,6 +5,7 @@ owner: ben@armosec.io
 scope: repo
 related_code:
   - armotypes/runtimerule.go
+  - armotypes/runtimerule_detections.go
   - armotypes/runtimeincidents.go
 ---
 
@@ -26,6 +27,52 @@ boolean and remembers nothing. That makes any detection whose signal is *two or 
 events sharing a key within a time window* inexpressible — a process executed from a
 mount that then connects out, a web server spawning a shell whose descendant makes an
 outbound connection, or `create pod` → `exec pod` → `delete pod` by one subject.
+
+## `RuntimeRule.Detections`
+
+A node-agent rule can declare sliding windows in the optional `detections`
+array. Each name is local to one rule. Here is a rule fragment that detects
+a process opening 100 distinct paths for writing in a minute.
+
+```yaml
+detections:
+  - name: paths
+    type: distinct
+    eventType: open
+    scope: container
+    when:
+      - {field: event.flags, op: in, value: [O_WRONLY, O_RDWR]}
+    groupBy: event.pid
+    distinctBy: event.path
+    threshold: 100
+    window: 1m
+expressions:
+  ruleExpression:
+    - eventType: open
+      expression: 'detection.triggered("paths")'
+  message: '"At least 100 distinct paths opened for writing in one minute"'
+  uniqueId: 'string(event.pid)'
+```
+
+- `threshold` counts matching occurrences. `distinct` counts different
+  `distinctBy` members and refreshes a repeated member. Only `distinct` accepts
+  and requires `distinctBy`. Both key fields are literal event field paths.
+- Each declaration selects `open`, `exec` or `ssh` and groups observations
+  within a `container`, `pod` or `node` scope. The threshold and duration must
+  be positive. The agent checks event fields and configured resource limits.
+- All `when` conditions must match. Omitting `when` admits every eligible
+  event of the selected type. Use `==` and `!=` with typed scalar literals,
+  `prefix` with a string, and `in` with a nonempty list. On list fields
+  such as `event.args` or `event.flags`, one exact element match is sufficient.
+  Preserve numbers, booleans and strings through JSON, YAML and BSON.
+- `detection.triggered("paths")` is true on a crossing. The window rearms
+  when enough observations expire. `detection.cappedCount("paths")` reads
+  the count up to the threshold. Neither accessor mutates the window.
+
+Empty declarations are omitted. Existing rules and `stateWrites` keep their
+wire format. Before publishing a detection rule, update the Rules CRD, enable
+detection windows on the target agents and set `agentVersionRequirement`
+for agents that support the rule.
 
 ## `RuntimeRule.StateWrites`
 
