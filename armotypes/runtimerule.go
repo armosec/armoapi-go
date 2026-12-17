@@ -71,6 +71,8 @@ type RuntimeRule struct {
 	Name        string          `json:"name" yaml:"name" bson:"name"`
 	Description string          `json:"description" yaml:"description" bson:"description"`
 	Expressions RuleExpressions `json:"expressions" yaml:"expressions" bson:"expressions"`
+	// Detections declares event-time windows read by this rule's CEL expressions.
+	Detections []Detection `json:"detections,omitempty" yaml:"detections,omitempty" bson:"detections,omitempty"`
 	// StateWrites declares what this rule remembers across events. Empty for
 	// the overwhelming majority of rules, which are stateless predicates.
 	StateWrites             []StateWrite         `json:"stateWrites,omitempty" yaml:"stateWrites,omitempty" bson:"stateWrites,omitempty"`
