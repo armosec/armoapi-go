@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.mongodb.org/mongo-driver/bson"
 )
 
 const testLambdaFunctionARN = "arn:aws:lambda:us-east-1:123456789012:function:orders"
@@ -99,6 +100,38 @@ func TestRuntimeAlertEmbedsLambdaDetails(t *testing.T) {
 	require.NoError(t, json.Unmarshal(out, &decoded))
 	assert.Equal(t, alert.RuntimeAlertLambdaDetails, decoded.RuntimeAlertLambdaDetails)
 	assert.Equal(t, AlertSourcePlatformLambdaAgent, decoded.GetAlertSourcePlatform())
+}
+
+// TestRuntimeAlertLambdaDetailsBSON pins the stored keys: the block is flat at
+// the top level of the stored alert, under the same keys as JSON, and survives
+// a round trip. A renamed bson tag orphans values already written to MongoDB.
+func TestRuntimeAlertLambdaDetailsBSON(t *testing.T) {
+	alert := RuntimeAlert{
+		AlertSourcePlatform:       AlertSourcePlatformLambdaAgent,
+		RuntimeAlertLambdaDetails: fullLambdaDetails(),
+	}
+
+	data, err := bson.Marshal(alert)
+	require.NoError(t, err)
+
+	for _, key := range lambdaJSONKeys {
+		_, err := bson.Raw(data).LookupErr(key)
+		assert.NoError(t, err, "key %q must be at the top level of the stored alert", key)
+	}
+	_, err = bson.Raw(data).LookupErr("inline")
+	assert.Error(t, err, "the embed must not nest under an \"inline\" subdocument")
+
+	var decoded RuntimeAlert
+	require.NoError(t, bson.Unmarshal(data, &decoded))
+	assert.Equal(t, alert.RuntimeAlertLambdaDetails, decoded.RuntimeAlertLambdaDetails)
+
+	// omitempty: an alert without the block stores none of its keys.
+	data, err = bson.Marshal(RuntimeAlert{})
+	require.NoError(t, err)
+	for _, key := range lambdaJSONKeys {
+		_, err := bson.Raw(data).LookupErr(key)
+		assert.Error(t, err, "empty key %q must be omitted", key)
+	}
 }
 
 func TestValidateProfileScopeLambda(t *testing.T) {

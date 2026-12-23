@@ -42,7 +42,9 @@ invocation (init, or after the response).
 **Key collisions.** `encoding/json` silently drops a key that two embedded
 structs of `RuntimeAlert` share at the same depth. A new inlined field must not
 reuse one of these keys; `TestRuntimeAlertEmbedsLambdaDetails` checks that every
-Lambda key survives a marshal of `RuntimeAlert`.
+Lambda key survives a marshal of `RuntimeAlert`. In BSON the keys are the same
+and also flat at the top level of the stored alert
+(`TestRuntimeAlertLambdaDetailsBSON`).
 
 **Not validated yet.** `RuntimeAlert.Validate` does not require any Lambda field.
 Per the design it will require `functionArn` and `functionVersion` for this
