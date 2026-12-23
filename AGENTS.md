@@ -47,7 +47,8 @@ event-ingester-service, cadashboardbe, config-service, kubevuln, kubescape, node
 - This repo is the contract with agents and other outside consumers. A type that only
   backend services use belongs in `armosec/backend` (`internal/armosec-infra/apitypes`), not
   here. `notifications`, `broadcastevents` and `package_versions` moved there in SUB-9864
-  and were removed from this repo in SUB-9866. `armotypes/aiproviders` was removed too and
+  and were removed from this repo in SUB-9866; the workload inventory row (`Inventory`)
+  followed in SUB-10655. `armotypes/aiproviders` was removed too and
   came back in SUB-9951, when the sandbox gateway processor started using it.
   It is meant to be the only copy: until the backend's services import it, the backend
   still has its own under `internal/armosec-infra/apitypes/aiproviders`, and a change to

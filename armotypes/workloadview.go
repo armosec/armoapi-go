@@ -2,9 +2,10 @@ package armotypes
 
 import "time"
 
-// Deprecated: WorkloadViews is superseded by Inventory (the discovery surface,
-// served at /api/v1/inventory). Use armotypes.Inventory for new work; do not add
-// or extend fields on WorkloadViews.
+// Deprecated: WorkloadViews is superseded by the workload inventory (the discovery
+// surface, served at /api/v1/inventory). Its row type is backend-only and lives in
+// armosec/backend (armosec-infra/apitypes/workloadinventory.Item). Do not add or
+// extend fields on WorkloadViews.
 type WorkloadViews struct {
 	WorkloadName       string     `json:"workloadName"`
 	Kind               string     `json:"kind"` // will be deprecated in the future after type is introduced
@@ -21,8 +22,8 @@ type WorkloadViews struct {
 	RiskFactors        []string   `json:"riskFactors,omitempty"`
 	LearningPercentage *int       `json:"learningPercentage,omitempty"`
 	HostName           string     `json:"hostName,omitempty"`
-	// Deprecated: the agentic badge belongs on Inventory.IsAgentic (the inventory
-	// is the discovery surface). Do not add/extend the agentic badge on
+	// Deprecated: the agentic badge belongs on the workload inventory row (the
+	// inventory is the discovery surface). Do not add/extend the agentic badge on
 	// WorkloadViews.
 	IsAgentic bool `json:"isAgentic,omitempty"`
 }
