@@ -423,6 +423,32 @@ type RuntimeAlertECSDetails struct {
 	ECSImageDigest    string `json:"ecsImageDigest,omitempty" bson:"ecsImageDigest,omitempty"`
 }
 
+// RuntimeAlertLambdaDetails is what the Lambda agent stamps on every alert it
+// raises in an AWS Lambda execution environment (AlertSourcePlatformLambdaAgent).
+// Embedded in RuntimeAlert like RuntimeAlertECSDetails, so the JSON keys sit at
+// the top level of the alert and must not collide with any other embedded block.
+//
+// FunctionARN and FunctionVersion are not yet required by Validate: an older
+// layer may not send them.
+type RuntimeAlertLambdaDetails struct {
+	// FunctionARN is the unqualified function ARN (no version or alias):
+	// arn:aws:lambda:<region>:<account>:function:<name>. It is the profile
+	// scope's hostID for HostTypeLambda.
+	FunctionARN     string `json:"functionArn,omitempty" bson:"functionArn,omitempty"`
+	FunctionName    string `json:"functionName,omitempty" bson:"functionName,omitempty"`
+	FunctionVersion string `json:"functionVersion,omitempty" bson:"functionVersion,omitempty"` // e.g. "7" or "$LATEST"
+	MemorySizeMB    int    `json:"memorySizeMB,omitempty" bson:"memorySizeMB,omitempty"`
+	Architecture    string `json:"architecture,omitempty" bson:"architecture,omitempty"` // x86_64 or arm64
+	// ExecutionEnvironmentID is the agent's random ID for its execution
+	// environment, generated once at init. It is also the profile series ID.
+	ExecutionEnvironmentID string `json:"executionEnvironmentId,omitempty" bson:"executionEnvironmentId,omitempty"`
+	// InvokedFunctionARN and RequestID come from the invocation the alert was
+	// raised in. Both are empty for an alert raised outside an invocation
+	// (init, or after the response).
+	InvokedFunctionARN string `json:"invokedFunctionArn,omitempty" bson:"invokedFunctionArn,omitempty"` // qualified, shows the alias
+	RequestID          string `json:"requestId,omitempty" bson:"requestId,omitempty"`
+}
+
 type NetworkScanAlert struct {
 	Domain    string   `json:"domain,omitempty" bson:"domain,omitempty"`
 	Addresses []string `json:"addresses,omitempty" bson:"addresses,omitempty"`
@@ -475,16 +501,17 @@ type CorrelationAlert struct {
 }
 
 type RuntimeAlert struct {
-	BaseRuntimeAlert       `json:",inline" bson:"inline"`
-	RuleAlert              `json:",inline" bson:"inline"`
-	MalwareAlert           `json:",inline" bson:"inline"`
-	AdmissionAlert         `json:",inline" bson:"inline"`
-	RuntimeAlertK8sDetails `json:",inline" bson:"inline"`
-	RuntimeAlertECSDetails `json:",inline" bson:"inline"`
-	cdr.CdrAlert           `json:"cdrevent,omitempty" bson:"cdrevent"`
-	HttpRuleAlert          `json:",inline" bson:"inline"`
-	NetworkScanAlert       `json:"networkscan,inline" bson:"networkscan"`
-	CorrelationAlert       `json:",inline" bson:"inline"`
+	BaseRuntimeAlert          `json:",inline" bson:"inline"`
+	RuleAlert                 `json:",inline" bson:"inline"`
+	MalwareAlert              `json:",inline" bson:"inline"`
+	AdmissionAlert            `json:",inline" bson:"inline"`
+	RuntimeAlertK8sDetails    `json:",inline" bson:"inline"`
+	RuntimeAlertECSDetails    `json:",inline" bson:"inline"`
+	RuntimeAlertLambdaDetails `json:",inline" bson:"inline"`
+	cdr.CdrAlert              `json:"cdrevent,omitempty" bson:"cdrevent"`
+	HttpRuleAlert             `json:",inline" bson:"inline"`
+	NetworkScanAlert          `json:"networkscan,inline" bson:"networkscan"`
+	CorrelationAlert          `json:",inline" bson:"inline"`
 	// CI is the CI identity that the sensor reports about itself. Optional
 	// enrichment, nil when the sensor does not know it. See CIIdentity.
 	CI                  *CIIdentity         `json:"ci,omitempty" bson:"ci,omitempty"`
