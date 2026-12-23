@@ -96,41 +96,16 @@ agentic := armotypes.IsAgentic(clientProviders, serverProviders)
 `EntityTypeAIAgent` / `EntityTypeMCPServer` are the exact `entity_type` strings
 (kept in sync with postgres-connector `services/aisandbox/view.go`).
 
-The discovery DTO field `Inventory.IsAgentic` (`bool`, `json:"isAgentic,omitempty"`)
-is the binary verdict behind the inventory AI indicator and the `isAgentic` filter.
-Sandbox membership (`Inventory.SandboxStatus`) picks the evidence:
-
-| Workload | Agentic when | `Inventory.AiDetectionSource` |
-|---|---|---|
-| `in_sandbox` | the AI sandbox captured it calling gen-AI models over HTTP | `http` |
-| `pending` or not in the sandbox | `AiClientProviders` non-empty (egress DNS to AI providers) | `network` |
-| `pending` or not in the sandbox | else `AiServerProviders` non-empty (own name matches AI serving software) | `workload-name` |
-
-`AiDetectionSource` is empty when the workload is not agentic. `AiClientProviders` and
-`AiServerProviders` (`workload_statuses` providers) are served separately so a UI can
-tell the two provider-based sources apart. postgres-connector computes all of this in
-the inventory query. The inventory (`/api/v1/inventory`) is the discovery surface that
-carries the indicator.
-
-The discovery DTO also carries `Inventory.SandboxStatus` (`string`,
-`json:"sandboxStatus,omitempty"`) — the AI-Sandbox "add to sandbox" apply-lifecycle
-status: `pending` | `in_sandbox` (an empty/absent value means not-in-sandbox).
-There is intentionally **no `failed` state** (product decision, SUB-7442): the
-lifecycle is `not-in-sandbox → pending → in_sandbox`, and deterministic enable
-errors are handled in the write-path (logged, not surfaced). Unlike the
-telemetry-owned `ai_sandboxes` tables, this is the **write-path control-plane**
-status (owned by cadashboardbe `/enable` → event-ingester apply). It is
-**derived** in the inventory query, not stored: `in_sandbox` from the live
-pod-template label (`kubescape.io/sandbox` on the synced workload), else `pending`
-from the `ai_sandbox_statuses` request timestamp, LEFT-JOINed on
-`(customer_guid, resource_hash)` — the table stores no status column and there are
-no status constants. Host coverage tracks `resource_hash` availability on the
-inventory row (k8s + ECS today; cloud-host rows carry none yet).
+The workload inventory row (`/api/v1/inventory`), with its `isAgentic`, `aiDetectionSource`
+and `sandboxStatus` fields, is a backend-only type: `workloadinventory.Item` in
+`armosec/backend` (`internal/armosec-infra/apitypes/workloadinventory`). It replaced
+`armotypes.Inventory`, which was removed from this repo in SUB-10655. How the fields are
+computed is documented there, in `internal/postgres-connector/docs/features/`
+(`inventory-is-agentic.md`, `ai-sandbox-statuses.md`).
 
 > **Deprecated:** the **entire `WorkloadViews`** type/view is deprecated, superseded
-> by `Inventory` (the discovery surface at `/api/v1/inventory`). Use `armotypes.Inventory`
-> for new work; do not add or extend fields on `WorkloadViews` (the agentic badge lives
-> on `Inventory.IsAgentic`).
+> by the workload inventory (the discovery surface at `/api/v1/inventory`). Do not add or
+> extend fields on `WorkloadViews`.
 
 ## Versioning Strategy
 

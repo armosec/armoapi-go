@@ -63,7 +63,7 @@ func AgenticEntityType(clientProviders, serverProviders []string) string {
 // IsAgentic is the provider-based (yes/no) agentic verdict: a subject is agentic
 // when it has any AI client OR any AI server provider. The inventory indicator
 // uses it for workloads outside the AI sandbox; inside the sandbox the captured
-// HTTP model calls decide instead (see Inventory.IsAgentic).
+// HTTP model calls decide instead (computed by the backend's inventory query).
 func IsAgentic(clientProviders, serverProviders []string) bool {
 	return len(clientProviders) > 0 || len(serverProviders) > 0
 }
