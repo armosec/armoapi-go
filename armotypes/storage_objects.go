@@ -26,7 +26,9 @@ type ProfileScope struct {
 
 // ValidateProfileScope checks that all required identifiers are present for
 // the given host type. ECS types require cluster, cloudAccountIdentifier, and region.
-// Kubernetes requires cluster and namespace. Standalone host types require hostID.
+// Kubernetes requires cluster and namespace. Lambda requires hostID (the
+// unqualified function ARN), cloudAccountIdentifier, and region. Other
+// standalone host types require hostID.
 // An empty HostType defaults to Kubernetes.
 func ValidateProfileScope(scope ProfileScope) error {
 	hostType := scope.HostType
@@ -51,6 +53,16 @@ func ValidateProfileScope(scope ProfileScope) error {
 		}
 		if scope.Namespace == "" {
 			return fmt.Errorf("namespace is required for %s profiles", hostType)
+		}
+	case HostTypeLambda:
+		if scope.HostID == "" {
+			return fmt.Errorf("host_id (the unqualified function ARN) is required for %s profiles", hostType)
+		}
+		if scope.CloudAccountIdentifier == "" {
+			return fmt.Errorf("cloud_account_identifier is required for %s profiles", hostType)
+		}
+		if scope.Region == "" {
+			return fmt.Errorf("region is required for %s profiles", hostType)
 		}
 	default:
 		if scope.HostID == "" {
