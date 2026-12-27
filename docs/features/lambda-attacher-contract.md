@@ -51,7 +51,8 @@ checkpointed full pass does not know its batch count in advance.
   unqualified ARN. ARN, name, region, runtime, architecture, memory, package
   type, tags, status, `codeSha256` and `lastModified` (the function's
   `CodeSha256` and `LastModified` from the same `GetFunctionConfiguration`
-  read). Never env var values.
+  read). Never env var values, except the other wrapper's path in the
+  `message` of `conflict`.
 - `codeSha256` and `lastModified` are the `$LATEST` profile reset signal: when
   `codeSha256` changes, new code was deployed and the backend starts a new
   profile for the function; `lastModified` says when the code changed. They
@@ -67,7 +68,7 @@ checkpointed full pass does not know its batch count in advance.
 | `not_tagged` | nothing; the inventory shows the Add button |
 | `pending` | optional `Reason`: `in_progress`, `layer_not_available`, `attach_error`, `detach_error` |
 | `protected` | `layerArn`; `agentVersion` from the manifest; `disabled` while the kill switch is on |
-| `not_supported` | a skip `Reason` (connect-flow §3.3): `unsupported_runtime`, `container_image`, `layer_limit`, … |
+| `not_supported` | a skip `Reason` (connect-flow §3.3): `unsupported_runtime`, `container_image`, `layer_limit`, `conflict`, … |
 
 `AttacherReport.Validate` and `FunctionReport.Validate` enforce this table.
 They also check that each `arn` is an unqualified function ARN (no version
@@ -77,6 +78,10 @@ since the backend's gone sweep and stale-row guard compare them.
 `unsupported_architecture` and `low_timeout` come from the manifest's
 `architectures` and `minTimeoutSeconds` rules. The `minTimeoutSeconds` value
 is set from the agent's overhead measurements (SUB-10663).
+`conflict` means another tool keeps replacing ARMO's exec wrapper with its own,
+so the attacher stopped putting ARMO's back (connect-flow §4.3). It is
+`not_supported`, not `pending`, because the attacher does not try again until
+the customer restarts it; `message` names the other wrapper.
 `low_memory` stays reserved: phase 1 has no memory floor (the agent is
 slimmed instead), so no manifest rule produces it.
 
@@ -97,7 +102,7 @@ Served per customer, so a release can go to a canary ring first.
   it is set, whatever its value.
 - `contract` carries the wrapper path, the env var names by role (exec
   wrapper, chained wrapper, customer GUID, API URL, storage URL, API key
-  secret ARN, HTTPS proxy, disable, shim debug, plus `remove`
+  secret ARN, HTTPS proxy, disable, shim debug, wrapper conflicts, plus `remove`
   for names older releases used) and the supported-function rules (runtimes,
   architectures, package types, minimum timeout, layer, size and env size
   limits; no memory floor in phase 1). Agent-side changes
@@ -109,7 +114,9 @@ Default env var names are exported constants (`EnvExecWrapper` =
 `EnvCustomerGUID`, `EnvAPIURL`, `EnvStorageURL` = `ARMO_STORAGE_URL` (value in the service discovery form `grpcs://<host>:443`),
 `EnvAPIKeyRef` = `ARMO_API_KEY_REF`,
 `EnvHTTPSProxy`, `EnvDisable` = `ARMO_DISABLE`, `EnvShimDebug` =
-`ARMO_SHIM_DEBUG`) and `DefaultWrapperPath` =
+`ARMO_SHIM_DEBUG`, `EnvWrapperConflicts` = `ARMO_WRAPPER_CONFLICTS`, the
+attacher's own record of wrapper fights, which the wrapper and the agent
+ignore) and `DefaultWrapperPath` =
 `/opt/armo/wrapper`. `DefaultEnvVarNames` builds the full set. A release's
 `contract.env` is the per-release source: a role it names wins, and
 `EnvVarNames.WithDefaults` fills the roles it leaves empty, so `env: {}`
@@ -127,7 +134,10 @@ function carries), `IsArmoLayer` (ours, any version), `Release.Layer`.
 
 `reportVersion` and `manifestVersion` start at 1. Adding optional fields is
 compatible; renaming or removing one, or changing a status or reason code, is
-not: the UI and the inventory query match on the codes.
+not: the UI and the inventory query match on the codes. A new reason code is
+safe only in this order: `Validate` rejects the whole report batch on a code it
+doesn't know, so careportsreceiver and event-ingester-service must run a version
+that knows it before any attacher sends it.
 
 The examples in `armotypes/lambdaprotection/testdata` are decoded with unknown
 fields disallowed and round-tripped in the tests, so they always match the
