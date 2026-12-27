@@ -146,6 +146,12 @@ func TestFunctionReportValidate(t *testing.T) {
 		{"not supported with reason", func(f *FunctionReport) {
 			f.Status, f.Reason = StatusNotSupported, ReasonContainerImage
 		}, ""},
+		{"not supported with conflict", func(f *FunctionReport) {
+			f.Status, f.Reason = StatusNotSupported, ReasonConflict
+		}, ""},
+		{"pending with conflict", func(f *FunctionReport) {
+			f.Status, f.Reason = StatusPending, ReasonConflict
+		}, "not a pending reason"},
 		{"not supported without reason", func(f *FunctionReport) { f.Status = StatusNotSupported }, "not-supported reason"},
 		{"not supported with retry reason", func(f *FunctionReport) {
 			f.Status, f.Reason = StatusNotSupported, ReasonInProgress
@@ -324,7 +330,7 @@ func TestEnvVarNamesDefaults(t *testing.T) {
 func TestEnvVarNamesAll(t *testing.T) {
 	e := EnvVarNames{Remove: []string{"ARMO_API_KEY"}}.WithDefaults()
 	want := []string{EnvExecWrapper, EnvChainedWrapper, EnvCustomerGUID, EnvAPIURL,
-		EnvStorageURL, EnvAPIKeyRef, EnvHTTPSProxy, EnvDisable, EnvShimDebug,
+		EnvStorageURL, EnvAPIKeyRef, EnvHTTPSProxy, EnvDisable, EnvShimDebug, EnvWrapperConflicts,
 		"ARMO_API_KEY"}
 	if got := e.All(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("All = %v, want %v", got, want)

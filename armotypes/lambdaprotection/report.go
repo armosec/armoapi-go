@@ -83,6 +83,11 @@ const (
 	ReasonManagedInstances   Reason = "managed_instances"
 	ReasonEdge               Reason = "edge"
 	ReasonArmoOwned          Reason = "armo_owned"
+	// ReasonConflict: another tool keeps replacing ARMO's exec wrapper with its
+	// own, so the attacher stopped putting ARMO's back (connect-flow.md §4.3).
+	// Message names the other wrapper. The customer restarts it by removing the
+	// opt-in tag and adding it back.
+	ReasonConflict Reason = "conflict"
 )
 
 // Reasons for StatusPending.
@@ -108,6 +113,7 @@ var (
 		ReasonLayerLimit: true, ReasonSizeLimit: true, ReasonEnvSizeLimit: true,
 		ReasonWrapperUnchainable: true, ReasonCMKNoAccess: true, ReasonSnapStart: true,
 		ReasonManagedInstances: true, ReasonEdge: true, ReasonArmoOwned: true,
+		ReasonConflict: true,
 	}
 	pendingReasons = map[Reason]bool{
 		ReasonInProgress: true, ReasonLayerNotAvailable: true,
@@ -189,7 +195,8 @@ func (c StatusCounts) validate() error {
 }
 
 // FunctionReport is one function: the inventory row and its status. It names
-// $LATEST only. It never carries env var values.
+// $LATEST only. It never carries env var values, except the path of the other
+// wrapper in the Message of ReasonConflict.
 type FunctionReport struct {
 	// ARN is the unqualified function ARN (no version or alias); it keys the
 	// row together with the customer.

@@ -99,6 +99,8 @@ const (
 	EnvHTTPSProxy     = "ARMO_HTTPS_PROXY"
 	EnvDisable        = "ARMO_DISABLE"
 	EnvShimDebug      = "ARMO_SHIM_DEBUG"
+	// EnvWrapperConflicts is the attacher's own; wrapper and agent ignore it.
+	EnvWrapperConflicts = "ARMO_WRAPPER_CONFLICTS"
 
 	// DefaultWrapperPath is the exec wrapper the ARMO layer ships.
 	DefaultWrapperPath = "/opt/armo/wrapper"
@@ -135,6 +137,10 @@ type EnvVarNames struct {
 	// ShimDebug is set only while debugging a function; the shim then writes
 	// diagnostic lines to stderr.
 	ShimDebug string `json:"shimDebug,omitempty" bson:"shimDebug,omitempty"`
+	// WrapperConflicts holds when the attacher put ARMO's wrapper back after
+	// another tool replaced it (Unix seconds, comma-separated), so it can stop
+	// a fight (ReasonConflict). Absent on a function that never had one.
+	WrapperConflicts string `json:"wrapperConflicts,omitempty" bson:"wrapperConflicts,omitempty"`
 	// Remove lists names earlier releases set that this one no longer uses.
 	Remove []string `json:"remove,omitempty" bson:"remove,omitempty"`
 }
@@ -142,15 +148,16 @@ type EnvVarNames struct {
 // DefaultEnvVarNames returns every role with its default name.
 func DefaultEnvVarNames() EnvVarNames {
 	return EnvVarNames{
-		ExecWrapper:    EnvExecWrapper,
-		ChainedWrapper: EnvChainedWrapper,
-		CustomerGUID:   EnvCustomerGUID,
-		APIURL:         EnvAPIURL,
-		StorageURL:     EnvStorageURL,
-		APIKeyRef:      EnvAPIKeyRef,
-		HTTPSProxy:     EnvHTTPSProxy,
-		Disable:        EnvDisable,
-		ShimDebug:      EnvShimDebug,
+		ExecWrapper:      EnvExecWrapper,
+		ChainedWrapper:   EnvChainedWrapper,
+		CustomerGUID:     EnvCustomerGUID,
+		APIURL:           EnvAPIURL,
+		StorageURL:       EnvStorageURL,
+		APIKeyRef:        EnvAPIKeyRef,
+		HTTPSProxy:       EnvHTTPSProxy,
+		Disable:          EnvDisable,
+		ShimDebug:        EnvShimDebug,
+		WrapperConflicts: EnvWrapperConflicts,
 	}
 }
 
@@ -168,6 +175,7 @@ func (e EnvVarNames) WithDefaults() EnvVarNames {
 		{&e.HTTPSProxy, &d.HTTPSProxy},
 		{&e.Disable, &d.Disable},
 		{&e.ShimDebug, &d.ShimDebug},
+		{&e.WrapperConflicts, &d.WrapperConflicts},
 	} {
 		if *p.got == "" {
 			*p.got = *p.def
@@ -179,7 +187,7 @@ func (e EnvVarNames) WithDefaults() EnvVarNames {
 // roles returns each role's name, in a fixed order, empty ones included.
 func (e EnvVarNames) roles() []string {
 	return []string{e.ExecWrapper, e.ChainedWrapper, e.CustomerGUID, e.APIURL,
-		e.StorageURL, e.APIKeyRef, e.HTTPSProxy, e.Disable, e.ShimDebug}
+		e.StorageURL, e.APIKeyRef, e.HTTPSProxy, e.Disable, e.ShimDebug, e.WrapperConflicts}
 }
 
 // All returns every name detach removes: each non-empty role, then Remove.

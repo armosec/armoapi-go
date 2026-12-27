@@ -21,6 +21,7 @@
           "apiKeyRef": "ARMO_API_KEY_REF",
           "disable": "ARMO_DISABLE",
           "shimDebug": "ARMO_SHIM_DEBUG",
+          "wrapperConflicts": "ARMO_WRAPPER_CONFLICTS",
           "remove": ["ARMO_API_KEY"]
         },
         "supported": {
