@@ -10,6 +10,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+    # ARMO runtime protection. Keep this as the first step of the job.
+    - uses: armosec/runner-sensor-action@95ea82607346f124b378fe997cc0ccbf22522c52
+      continue-on-error: true
+      timeout-minutes: 2
+      with:
+        account-id: ${{ secrets.ARMO_ACCOUNT_ID }}
+        access-key: ${{ secrets.ARMO_ACCESS_KEY }}
+        api-url: api-dev.armosec.io
     - uses: actions/checkout@v3
 
     - name: Set up Go
