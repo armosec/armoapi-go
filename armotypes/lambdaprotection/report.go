@@ -234,6 +234,35 @@ type FunctionReport struct {
 	// configuration last changed.
 	LastModified *time.Time `json:"lastModified,omitempty"`
 	ObservedAt   time.Time  `json:"observedAt"`
+
+	// What $LATEST is configured to use, for the function's graph. All are
+	// optional: a function may have none, and an older attacher sends none.
+
+	// RoleARN is the function's execution role.
+	RoleARN string `json:"roleArn,omitempty"`
+	// Layers are the customer's layer version ARNs; ARMO's layer is left out.
+	Layers []string `json:"layers,omitempty"`
+	// VPC is set when the function is attached to a VPC.
+	VPC *VPCConfig `json:"vpc,omitempty"`
+	// DeadLetterTargetARN is the SQS queue or SNS topic that receives the
+	// asynchronous events the function failed to process.
+	DeadLetterTargetARN string `json:"deadLetterTargetArn,omitempty"`
+	// FileSystems are the file systems mounted into the function.
+	FileSystems []FileSystem `json:"fileSystems,omitempty"`
+}
+
+// VPCConfig is the VPC a function is attached to.
+type VPCConfig struct {
+	VPCID            string   `json:"vpcId"`
+	SubnetIDs        []string `json:"subnetIds,omitempty"`
+	SecurityGroupIDs []string `json:"securityGroupIds,omitempty"`
+}
+
+// FileSystem is one file system mounted into a function.
+type FileSystem struct {
+	// ARN is the access point's ARN.
+	ARN            string `json:"arn"`
+	LocalMountPath string `json:"localMountPath,omitempty"`
 }
 
 // Validate checks what careportsreceiver can reject before the report goes on.
