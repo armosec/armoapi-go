@@ -26,6 +26,11 @@
       "status": "protected",
       "layerArn": "arn:aws:lambda:us-east-1:999999999999:layer:armo-lambda-agent-arm64:7",
       "agentVersion": "0.4.1",
+      "roleArn": "arn:aws:iam::123456789012:role/orders-role",
+      "layers": ["arn:aws:lambda:us-east-1:123456789012:layer:shared-libs:3"],
+      "vpc": {"vpcId": "vpc-0a1b2c3d4e5f", "subnetIds": ["subnet-0a1b"], "securityGroupIds": ["sg-0a1b"]},
+      "deadLetterTargetArn": "arn:aws:sqs:us-east-1:123456789012:orders-dlq",
+      "fileSystems": [{"arn": "arn:aws:elasticfilesystem:us-east-1:123456789012:access-point/fsap-0f1e2d", "localMountPath": "/mnt/shared"}],
       "codeSha256": "Cdn2E1LsE8jG3mt+gYhOtmXUmHA6kQ1ZuxF5zfp4R2A=",
       "lastModified": "2026-12-14T08:30:00Z",
       "observedAt": "2026-12-15T10:01:12Z"

@@ -60,6 +60,10 @@ func TestReportExample(t *testing.T) {
 	if r.Functions[1].Reason != ReasonLayerLimit {
 		t.Fatalf("reason lost: %+v", r.Functions[1])
 	}
+	if f := r.Functions[0]; f.RoleARN == "" || len(f.Layers) != 1 || f.VPC == nil || f.VPC.VPCID == "" ||
+		f.DeadLetterTargetARN == "" || len(f.FileSystems) != 1 || f.FileSystems[0].LocalMountPath == "" {
+		t.Fatalf("configuration lost: %+v", f)
+	}
 	for _, f := range r.Functions {
 		if f.CodeSha256 == "" || f.LastModified == nil || f.LastModified.IsZero() {
 			t.Fatalf("codeSha256 or lastModified lost: %+v", f)
